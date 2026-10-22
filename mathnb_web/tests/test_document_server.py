@@ -195,6 +195,7 @@ class TestDocumentServer(unittest.TestCase):
 
     def test_demo_pages_and_path_boundaries(self):
         for name in (
+            "index.html",
             "euler.html",
             "geometry.html",
             "demo.js",

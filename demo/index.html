@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>案例入口 · Math Notebook</title><link rel="stylesheet" href="demo.css"></head>
+<body>
+<header><div class="brand"><span>✳</span> math notebook</div><span class="badge">两个交互案例</span></header>
+<main>
+<div class="eyebrow">Math Notebook / Demo gallery</div>
+<h1>选择一份笔记，开始体验。</h1>
+<p class="lead">两种数学工作流：在代码中验证答案，在手写证明中核对论证。点击下面的案例进入。</p>
+<section class="cell"><div class="cell-bar"><span class="number">01</span><span>编程解题 · 真实 marimo 计算</span></div><div class="cell-content"><h2>Project Euler：写代码 + 验证代码</h2><p>编辑 Python，求 3 或 5 的倍数之和。运行真实计算，再用边界用例与容斥公式交叉验证。载入有缺陷的实现，观察测试如何发现反例。</p><a class="demo-open" href="euler.html">打开 Euler 工作台 →</a><p class="caption">进入后点击“运行代码并验证”；默认结果为 233168，9/9 项测试通过。需要 Python 服务。</p></div></section>
+<section class="cell"><div class="cell-bar"><span class="number">02</span><span>几何与拓扑 · 手写证明审阅</span></div><div class="cell-content"><h2>ℂP² 不能浸入 ℝ⁶：从原稿到完整论证</h2><p>核对可编辑转写，运行特征类运算，查看原稿缺口与 Pontryagin 类补全证明。原图文件尚未随仓库提供，可在页面选择你保存的照片。</p><a class="demo-open" href="geometry.html">打开几何拓扑笔记 →</a><p class="caption">进入后点击“核对原稿关键步骤”，再展开补全论证。本案例为针对原稿的审阅，未接入自动 OCR 或通用批改。</p></div></section>
+<p class="note">GitHub 中的 HTML 页面是源代码。请先在你自己的电脑运行 <code>bash scripts/start_demo.sh</code>，再用浏览器打开脚本显示的地址。几何页也可直接打开本地 HTML；Euler 的 Python 执行需要服务。</p>
+<p class="footer"><a href="README.md">完整使用说明</a> · <a href="/">完整文档工作台</a>（后者需另行构建 web 前端）</p>
+</main></body></html>

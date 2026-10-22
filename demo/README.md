@@ -5,15 +5,30 @@
 
 ## 启动
 
-先按照仓库 README 安装依赖并构建前端，然后从仓库根运行：
+推荐在自己的电脑上使用 macOS/Linux/WSL，安装 Git 和 Python 3.10+（建议 3.12），运行：
 
 ```bash
-bash scripts/start_workbench.sh /tmp/math-notebook-demo-project --port 2730
+git clone https://github.com/PEP-carboxylase-Rubisco/math-notebook.git
+cd math-notebook
+bash scripts/start_demo.sh
 ```
 
-本地浏览器访问该服务的 `/demo/euler.html` 或 `/demo/geometry.html`。
-若配置访问口令，先在工作台主页登录。不要用 `--no-compute` 来验收 Euler 执行。
-直接打开 HTML 可以阅读，几何页的本地审阅/计算也可用，但 Euler 的 Python 执行需要工作台服务。
+仓库若为私有，需要先用你的 GitHub 账号授权 Git。已有克隆则进入仓库运行 `git pull` 后启动。
+脚本首次需要时创建 `.venv` 并安装 Python 依赖；**这两份 demo 不需要 Node 或构建 web 前端**。
+保持终端开启，在本机浏览器地址栏输入 `http://127.0.0.1:2735/demo/`，点击两个案例入口。
+修改端口可运行 `MATHNB_DEMO_PORT=2740 bash scripts/start_demo.sh`。Ctrl+C 停止服务。
+
+已启动完整工作台时，也可以在其端口下打开 `/demo/`、`/demo/euler.html`、`/demo/geometry.html`。
+默认 demo 项目在 `.local/demo-project`，不会改写你的现有笔记。
+若配置访问口令，先在已构建的工作台主页登录。不要用 `--no-compute` 来验收 Euler 执行。
+GitHub 的 HTML 文件页只显示源码，不能在那里执行 Python。
+
+### 进入后怎么点
+
+1. **Euler**：点击“运行代码并验证”，查看 `233168` 与 `9/9`；点击“载入有缺陷的实现”后再次验证，查看反例；也可修改代码和 N。
+2. **几何拓扑**：点击“选择这份手写原图”载入你保存的照片；点击“核对原稿关键步骤”查看缺口；展开“Pontryagin 类与 Euler 类论证”；修改转写后可下载草稿。
+
+直接打开 `demo/index.html` 可以进入静态页面，几何页本地审阅/计算可用，但 Euler 执行需要服务。
 所有 CSS/JavaScript 来自本仓库，不依赖 CDN；加载原图不会向第三方上传。
 
 ## Project Euler：写代码 + 验证代码

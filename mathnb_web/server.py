@@ -127,9 +127,12 @@ class Handler(BaseHTTPRequestHandler):
                     self.reply(401, {"error": "请先在工作台登录，再打开 demo。"})
                     return
                 static = (REPO / ("demo" if is_demo else "web/dist")).resolve()
-                requested = unquote(
-                    parsed.path[len("/demo/") :] if is_demo else parsed.path
-                ).lstrip("/") or ("euler.html" if is_demo else "index.html")
+                requested = (
+                    unquote(
+                        parsed.path[len("/demo/") :] if is_demo else parsed.path
+                    ).lstrip("/")
+                    or "index.html"
+                )
                 path = (static / requested).resolve()
                 if static not in path.parents or not path.is_file():
                     self.reply(

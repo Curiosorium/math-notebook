@@ -10,7 +10,8 @@ if(!/^http:\/\/127\.0\.0\.1:\d+$/.test(url||''))throw new Error('Pass a loopback
   const page=await browser.newPage({viewport:{width:1280,height:1000}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const before=await (await page.request.get(url+'/api/document')).json();
-  await page.goto(url+'/demo/euler.html');
+  await page.goto(url+'/demo/');
+  await page.getByRole('link',{name:'打开 Euler 工作台 →',exact:true}).click();
   await expect(page.locator('#connection')).toContainText('按需计算');
   async function verify(){await page.getByRole('button',{name:'▶ 运行代码并验证',exact:true}).click();await expect(page.locator('#result-state')).toContainText(/测试通过|发现反例|执行未完成/,{timeout:20000});}
   await verify();await expect(page.locator('#euler-output')).toContainText('solve(1000) = 233168');await expect(page.locator('#euler-output')).toContainText('9/9 项通过');
