@@ -43,7 +43,7 @@
 
 ## 下一步（按依赖顺序）
 
-1. 完成 marimo 基线：构建前端 + 启动，记录上游 commit/版本。
+1. ~~完成 marimo 基线：构建前端 + 启动，记录上游 commit/版本~~ ✅ **已完成**：marimo 0.25.2 经 PyPI 装于 `.venv-marimo`，`edit` 服务器启动返回 200（见 [BASELINE.md](BASELINE.md)）。源码 tarball 下载中（用于前端 fork）。
 2. 源码勘察（`rg` 定位第 6 节入口）。
 3. 后端接线：`mathnb` 接入 serializer/storage，区分数学文档 schema 与运行时 IR。
 4. 前端：文字/代码/笔迹/图形编辑器与块插入移动。
