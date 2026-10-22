@@ -21,21 +21,38 @@ def main():
     document.validate()
     stdout, stderr = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
-        result = execute(document)
-        cells = {
-            key: {
-                "output": str(cell.output)[:100000] if cell.output is not None else "",
-                "error": str(cell.error) if cell.error else None,
+        try:
+            result = execute(document)
+        except Exception as error:  # noqa: BLE001 - return compile errors to the caller.
+            succeeded = False
+            cells = {
+                "__unattributed__": {
+                    "output": "",
+                    "error": f"{type(error).__name__}: {error}",
+                }
             }
-            for key, cell in result.cell_results.items()
-        }
+        else:
+            succeeded = result.succeeded
+            cells = {
+                key: {
+                    "output": str(cell.output)[:100000]
+                    if cell.output is not None
+                    else "",
+                    "error": (
+                        f"{type(cell.error).__name__}: {cell.error}"
+                        if cell.error is not None
+                        else None
+                    ),
+                }
+                for key, cell in result.cell_results.items()
+            }
     print(
         json.dumps(
             {
                 "cells": cells,
                 "stdout": stdout.getvalue()[-100000:],
                 "stderr": stderr.getvalue()[-100000:],
-                "succeeded": result.succeeded,
+                "succeeded": succeeded,
             },
             ensure_ascii=False,
         )

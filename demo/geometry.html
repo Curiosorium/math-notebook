@@ -1,13 +1,62 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>手写证明审阅 · 几何与拓扑 · Math Notebook</title><link rel="stylesheet" href="demo.css"><script src="geometry-review.js" defer></script><script src="demo.js" defer></script></head><body data-demo="geometry"><header><div class="brand"><span>✳</span> math notebook</div><span class="top-meta">geometry_topology.md · 原稿 → 转写 → 审阅</span><span class="badge">原稿与反馈分开保留</span></header><div class="layout"><aside><h2>Notebooks</h2><a href="euler.html">01 · Project Euler</a><a class="active" href="geometry.html" aria-current="page">02 · 几何与拓扑</a><h2>Outline</h2><a href="#original-cell">原始手写</a><a href="#transcription-cell">可编辑转写</a><a href="#review-cell">证明审阅</a><a href="#repair-cell">补全论证</a><p class="aside-note">题目归属由用户提供<br>转写依据用户所附图片整理<br>不是自动 OCR 或 AI 批改</p><a href="/">进入完整工作台 ↗</a></aside><main><div class="eyebrow">Handwritten proof / Demo 02</div><h1>保留笔迹，看清论证。</h1><p class="lead">用户提供的 2025 年丘成桐大学生数学竞赛「几何与拓扑」第 4 题手写解答。按图片整理的命题：证明复射影平面 ℂP² 不能浸入 ℝ⁶。赛事题号尚未独立核对官方试卷。</p>
-<section class="cell" id="original-cell" tabindex="0"><div class="cell-bar"><span class="number">[1]</span><span>原始图片 · 手写解答</span><span class="state" id="photo-state">正在检查图片</span></div><div class="cell-content"><div class="row"><label for="photo-input">选择这份手写原图</label><input id="photo-input" type="file" accept="image/png,image/jpeg,image/webp"><button id="zoom-photo" disabled>放大原图</button></div><p id="photo-note" class="caption">图片仅在本机显示，不自动上传。若原图已随仓库提供，会自动载入。</p><img id="proof-photo" class="proof-photo" alt="用户提供的几何与拓扑第 4 题手写解答原图" hidden><div id="photo-placeholder" class="photo-placeholder">原图文件尚未入库。对话图片可见，但当前工作区没有可读取附件。<br>请选择原图以并排核对；下方保留了依据照片整理的转写。</div></div></section>
-<section class="cell" id="transcription-cell" tabindex="0"><div class="cell-bar"><span class="number">[2]</span><span>手写 → 可编辑转写</span><span class="state" id="transcript-state">预置转写 · 待人工核对</span></div><div class="cell-content"><p class="caption">以下依据对话中的图片整理，公式做了排版统一，不是运行 OCR 得到。修改后请导出草稿保留。</p><label class="sr-only" for="transcription">手写证明转写</label><textarea id="transcription" rows="13">问题 4：证明 CP² 不能浸入 R⁶。
-假设存在浸入 f: CP² → R⁶，构造实秩 2 法丛 ν。
-于是 TCP² ⊕ ν ≅ ε⁶ 是平凡丛。
-由 Whitney 乘积公式：w(TCP²) w(ν) = 1。
-设 a ∈ H²(CP²; F₂) 为生成元，a³ = 0。
-w(TCP²) = (1+a)³ = 1+a+a²（mod 2）。
-因此 w(ν) = (1+a+a²)⁻¹。
-原稿最后试图以 Stiefel–Whitney 类非零得到矛盾。
-[待核对：图片末行的具体“第几类”字迹不够清晰。]</textarea><div class="row"><button id="save-transcript">下载转写与审阅草稿</button><span class="caption">原图不被转写覆盖</span></div></div></section>
-<section class="cell" id="review-cell" tabindex="0"><div class="cell-bar"><span class="number">[3]</span><button class="run" data-run="review-proof" aria-label="运行证明审阅单元格">▶</button><span>判定 · 关键论证审阅</span><span class="state" id="review-state">尚未运行</span></div><div class="cell-content"><p>针对这份原稿，核对模 2 截断多项式运算，再对照法丛的秩限制。反馈只适用于预置原稿；编辑后的任意证明需要重新人工审阅。</p><button id="review-proof" class="primary">▶ 核对原稿关键步骤</button><div id="proof-verdict" class="output" role="status" aria-live="polite">尚未判定。这里不会因“出现非零特征类”就把证明标为正确。</div><div id="review-steps" hidden><h2>思路正确，但矛盾尚未建立</h2><ol><li>从浸入得到实秩 2 法丛，且 TCP² ⊕ ν 平凡：成立。</li><li>Whitney 公式与 w(TCP²)=1+a+a²：成立。</li><li>在 F₂[a]/(a³) 中，逆元为 1+a。故 w₂(ν)=a，w₄(ν)=0。</li><li>实秩 2 丛允许 w₂ 非零；要求的是 wᵢ=0（i&gt;2）。CP² 可定向，w₁(ν)=0。当前运算没有给出矛盾。</li></ol><p class="note">结论：原稿的 Stiefel–Whitney 类步骤不足以完成证明。此判断来自针对原稿的数学审阅，不是通用证明检查器。</p></div></div></section>
-<section class="cell" id="repair-cell" tabindex="0"><div class="cell-bar"><span class="number">[4]</span><span>补全证明 · 整系数特征类</span><span class="state">独立于原稿保存</span></div><div class="cell-content"><details><summary>展开 Pontryagin 类与 Euler 类论证</summary><p>设 h∈H²(CP²;ℤ) 为标准生成元。由 Euler 序列，c₁(TCP²)=3h，c₂(TCP²)=3h²，因此 p₁(TCP²)=c₁²−2c₂=3h²。</p><p>若浸入存在，法丛 ν 为可定向实秩 2 丛。写 e(ν)=mh（m∈ℤ），则 p₁(ν)=e(ν)²=m²h²。由稳定平凡性，p₁(TCP²)+p₁(ν)=0，从而 (3+m²)h²=0。</p><p>但 h² 生成 H⁴(CP²;ℤ)≅ℤ，故必须 m²=−3，与 m 为整数矛盾。因此不存在该浸入。</p><p class="caption">用到的数学事实：Chern 类与实化丛 Pontryagin 类关系、定向实秩 2 丛 p₁=e²。局部多项式核对不等同于核验这些拓扑定理。</p></details><div class="row"><label for="euler-class">尝试 e(ν)=mh，m =</label><input id="euler-class" type="number" step="1" min="-1000000" max="1000000" value="0"><button id="check-obstruction">计算 3+m²</button></div><div id="obstruction-output" class="output" role="status">选择整数后计算；有限试值只用于说明，完整矛盾来自 m²≥0。</div></div></section><p class="footer">本案例分别展示原图、转写、计算核对和人工数学审阅。无需 AI 密钥，未向第三方上传图片。</p></main></div></body></html>
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Handwritten Proof Review · Math Notebook</title><link rel="stylesheet" href="demo.css"><script src="geometry-review.js" defer></script><script src="demo.js" defer></script></head>
+<body data-demo="geometry">
+<header><div class="brand"><span>✳</span> math notebook</div><span class="top-meta">geometry_topology.md · Manuscript → Transcript → Review</span><span class="badge">Keep the original and feedback</span></header>
+<div class="layout"><aside>
+  <h2>Notebooks</h2><a href="euler.html">01 · Project Euler</a><a class="active" href="geometry.html" aria-current="page">02 · Geometry &amp; Topology</a>
+  <h2>Outline</h2><a href="#original-cell">Handwritten original</a><a href="#transcription-cell">Editable transcript</a><a href="#review-cell">Proof review</a><a href="#repair-cell">Complete the argument</a>
+  <p class="aside-note">Problem attribution supplied by the user<br>Transcript prepared from their image<br>No automatic OCR or AI grading</p><a href="index.html">← Demo gallery</a>
+</aside><main>
+<div class="eyebrow">Handwritten proof / Demo 02</div><h1>Keep the handwriting. Follow the argument.</h1>
+<p class="lead">A user-supplied solution attributed to Problem 4, Geometry &amp; Topology, in the 2025 S.-T. Yau College Student Mathematics Contests. The statement transcribed from the image: prove that ℂP² cannot be immersed in ℝ⁶. The year and problem number have not been checked against the official paper.</p>
+<section class="cell" id="original-cell" tabindex="0">
+  <div class="cell-bar"><span class="number">[1]</span><span>Original image · Handwritten solution</span><span class="state" id="photo-state">Checking image</span></div>
+  <div class="cell-content"><div class="row"><label for="photo-input">Choose the original photo</label><input id="photo-input" type="file" accept="image/png,image/jpeg,image/webp"><button id="zoom-photo" disabled>Expand image</button></div>
+    <p id="photo-note" class="caption">Images are displayed locally, without uploading. A bundled original, if present, loads automatically.</p>
+    <img id="proof-photo" class="proof-photo" alt="User-provided handwritten solution to Geometry and Topology Problem 4" hidden>
+    <div id="photo-placeholder" class="photo-placeholder">The original image file has not been added to the repository.<br>Choose your saved photo to compare it with the transcript below.</div>
+  </div>
+</section>
+<section class="cell" id="transcription-cell" tabindex="0">
+  <div class="cell-bar"><span class="number">[2]</span><span>Handwriting → Editable transcript</span><span class="state" id="transcript-state">Prepared transcript · Check against original</span></div>
+  <div class="cell-content"><p class="caption">An English translation prepared from the Chinese manuscript in the conversation, with normalized notation. This was not produced by an OCR service. Download your draft after editing.</p>
+    <label class="sr-only" for="transcription">Handwritten proof transcript</label>
+    <textarea id="transcription" rows="13">Problem 4: Prove that CP² cannot be immersed in R⁶.
+Assume an immersion f: CP² → R⁶ exists, with a real rank-2 normal bundle ν.
+Then TCP² ⊕ ν ≅ ε⁶ is a trivial bundle.
+The Whitney product formula gives w(TCP²) w(ν) = 1.
+Let a generate H²(CP²; F₂), with a³ = 0.
+w(TCP²) = (1+a)³ = 1+a+a² (mod 2).
+Therefore w(ν) = (1+a+a²)⁻¹.
+The manuscript attempts to conclude a contradiction from a nonzero Stiefel–Whitney class.
+[Check the original: the class index in the last handwritten line is unclear.]</textarea>
+    <div class="row"><button id="save-transcript">Download transcript &amp; review</button><span class="caption">The transcript never replaces the original</span></div>
+  </div>
+</section>
+<section class="cell" id="review-cell" tabindex="0">
+  <div class="cell-bar"><span class="number">[3]</span><button class="run" data-run="review-proof" aria-label="Run proof review cell">▶</button><span>Review · Key argument</span><span class="state" id="review-state">Not run</span></div>
+  <div class="cell-content"><p>Compute the truncated mod-2 product and compare it with the normal bundle's rank restriction. The mathematical feedback applies to this prepared transcript; a different proof needs a new human review.</p>
+    <button id="review-proof" class="primary">▶ Check manuscript steps</button>
+    <div id="proof-verdict" class="output" role="status" aria-live="polite">Not reviewed. A nonzero characteristic class alone does not establish a contradiction.</div>
+    <div id="review-steps" hidden><h2>A useful approach, with a missing contradiction</h2><ol>
+      <li>An immersion gives a real rank-2 normal bundle with TCP² ⊕ ν trivial: correct.</li>
+      <li>The Whitney formula and w(TCP²)=1+a+a² are correct.</li>
+      <li>In F₂[a]/(a³), the inverse is 1+a. Thus w₂(ν)=a and w₄(ν)=0.</li>
+      <li>A rank-2 bundle may have nonzero w₂. Only wᵢ for i&gt;2 must vanish by rank. Since CP² and the ambient space are oriented, w₁(ν)=0. No contradiction follows here.</li>
+    </ol><p class="note">Verdict: this Stiefel–Whitney calculation does not complete the proof. This is a mathematical review of this manuscript, not a general proof checker.</p></div>
+  </div>
+</section>
+<section class="cell" id="repair-cell" tabindex="0">
+  <div class="cell-bar"><span class="number">[4]</span><span>Complete the proof · Integral characteristic classes</span><span class="state">Separate from the manuscript</span></div>
+  <div class="cell-content"><details><summary>Expand the Pontryagin and Euler class argument</summary>
+    <p>Let h generate H²(CP²;ℤ). The Euler sequence gives c₁(TCP²)=3h and c₂(TCP²)=3h², so p₁(TCP²)=c₁²−2c₂=3h².</p>
+    <p>If the immersion existed, its normal bundle ν would be an oriented real rank-2 bundle. Write e(ν)=mh for m∈ℤ. Then p₁(ν)=e(ν)²=m²h². Stable triviality implies p₁(TCP²)+p₁(ν)=0, hence (3+m²)h²=0.</p>
+    <p>But h² generates H⁴(CP²;ℤ)≅ℤ. This forces m²=−3, impossible for an integer. Therefore the immersion does not exist.</p>
+    <p class="caption">Facts used: Pontryagin classes of a complex bundle's underlying real bundle, and p₁=e² for an oriented real rank-2 bundle. The local arithmetic check does not verify these topological theorems.</p>
+    </details><div class="row"><label for="euler-class">Try e(ν)=mh, with integer m =</label><input id="euler-class" type="number" step="1" min="-1000000" max="1000000" value="0"><button id="check-obstruction">Compute 3+m²</button></div>
+    <div id="obstruction-output" class="output" role="status">Enter an integer and compute. Examples illustrate the obstruction; the full argument uses m²≥0 for every integer.</div>
+  </div>
+</section>
+<p class="footer">Original, transcript, arithmetic check, and mathematical review remain distinct. No AI key is needed; images are not sent to third parties.</p>
+</main></div></body></html>

@@ -1,11 +1,13 @@
-# 两个交互案例
+# Two interactive notebooks
 
-这两个 HTML 使用 marimo 风格的单元格、运行按钮、代码/输出分区、目录与过期结果提示；
-它们不是上游 marimo UI 的完整拷贝。Euler 计算实际复用工作台的 marimo 运行时。
+Both demos use a marimo-inspired layout: cells, run buttons, code/output separation,
+an outline, and stale-result indicators. All demo text, controls, feedback, and the
+geometry transcript are in English. Euler runs through the real marimo runtime.
+The complete document workbench is a separate application and retains its existing language.
 
-## 启动
+## Start on your computer
 
-推荐在自己的电脑上使用 macOS/Linux/WSL，安装 Git 和 Python 3.10+（建议 3.12），运行：
+Install Git and Python 3.10+ (3.12 recommended) on macOS, Linux, or Windows with WSL:
 
 ```bash
 git clone https://github.com/PEP-carboxylase-Rubisco/math-notebook.git
@@ -13,62 +15,115 @@ cd math-notebook
 bash scripts/start_demo.sh
 ```
 
-仓库若为私有，需要先用你的 GitHub 账号授权 Git。已有克隆则进入仓库运行 `git pull` 后启动。
-脚本首次需要时创建 `.venv` 并安装 Python 依赖；**这两份 demo 不需要 Node 或构建 web 前端**。
-保持终端开启，在本机浏览器地址栏输入 `http://127.0.0.1:2735/demo/`，点击两个案例入口。
-修改端口可运行 `MATHNB_DEMO_PORT=2740 bash scripts/start_demo.sh`。Ctrl+C 停止服务。
+For an existing checkout, run `git pull` first. A private repository requires your
+GitHub authentication. The launcher creates `.venv` when needed and checks the
+**exact pinned marimo and SymPy versions**, installing requirements when absent or
+different. **No Node installation or frontend build is needed for these demos.**
 
-已启动完整工作台时，也可以在其端口下打开 `/demo/`、`/demo/euler.html`、`/demo/geometry.html`。
-默认 demo 项目在 `.local/demo-project`，不会改写你的现有笔记。
-若配置访问口令，先在已构建的工作台主页登录。不要用 `--no-compute` 来验收 Euler 执行。
-GitHub 的 HTML 文件页只显示源码，不能在那里执行 Python。
+Keep the terminal open. On that same computer, enter this address in your browser:
 
-### 进入后怎么点
-
-1. **Euler**：点击“运行代码并验证”，查看 `233168` 与 `9/9`；点击“载入有缺陷的实现”后再次验证，查看反例；也可修改代码和 N。
-2. **几何拓扑**：点击“选择这份手写原图”载入你保存的照片；点击“核对原稿关键步骤”查看缺口；展开“Pontryagin 类与 Euler 类论证”；修改转写后可下载草稿。
-
-直接打开 `demo/index.html` 可以进入静态页面，几何页本地审阅/计算可用，但 Euler 执行需要服务。
-所有 CSS/JavaScript 来自本仓库，不依赖 CDN；加载原图不会向第三方上传。
-
-## Project Euler：写代码 + 验证代码
-
-- 第 1 题的题意摘要、可调参数 N、可编辑 Python `solve(limit)`。
-- “运行代码”真实调用 `/api/run`，由 marimo 执行实现与调用两个代码单元格；不改写当前笔记。
-- “运行代码并验证”实际运行 8 个固定用例和 1 个容斥公式交叉核对。
-- “载入有缺陷的实现”故意用异或漏掉 15 的倍数，测试必须发现错误。
-- 支持异常归因、未连接/关闭计算提示、运行中输入变化的过期输出保护。
-- 有限测试不是形式化证明；用户可以修改任意 Python，因此只用于可信的本地工作流。
-
-## 几何拓扑：原始手写 + 转写 + 证明审阅
-
-题目归属/年份/题号由用户提供，未独立核验官方题卷。依据图片整理的命题为：
-**证明 ℂP² 不能浸入 ℝ⁶。**
-
-- 原图与可编辑转写分开显示；支持本地选图、放大和下载转写/审阅 JSON。
-- 转写是依据用户对话图片整理的文字，**没有接入自动 OCR**，也没有把整理稿称为自动识别结果。
-- 模 2 截断多项式乘法/求逆实际在浏览器运行。针对原稿的数学审阅指出：
-  `w(TCP²)=1+a+a²` 的逆元是 `1+a`；秩 2 法丛允许 `w₂=a`，不足以推出矛盾。
-- 补全证明使用整系数 Pontryagin 类与 Euler 类：`p₁(TCP²)=3h²`，
-  `e(ν)=mh`，`p₁(ν)=m²h²`，稳定平凡性要求 `3+m²=0`，不可能。
-- 编辑转写后，预置审阅失效；不会对任意新证明自动评分。整数试值用于说明，完整论证使用 `m²≥0`。
-
-### 原图文件状态
-
-对话中的图片在本轮工具中没有提供可下载文件或本地路径，**原图尚未入库**。
-页面会明确提示这一点，而非使用合成图冒充。可先选择本机原图预览；
-拿到可读取原图后，将其存为 `demo/assets/geometry-topology-q4.png` 即会自动显示。
-PNG 为约定文件名；若原图为其他格式，应实际转换或同步修改 HTML/JS 路径，不能只改后缀。
-用户已要求将该图片用于此案例，但当前缺少文件字节；不包含用户其他私人材料。
-
-## 可重复验收
-
-只对独立临时项目运行：
-
-```bash
-node --test demo/geometry-review.test.cjs
-node scripts/demo_smoke.cjs http://127.0.0.1:2730
+```text
+http://127.0.0.1:2735/demo/
 ```
 
-浏览器验收包含真实 marimo 正确/错误实现、Python 异常、结果过期、几何运算/审阅失效、转写下载，
-以及在原图缺失时准确提示。若原图文件存在，改为验证真实文件已加载。
+Click **Open Euler notebook** or **Open geometry notebook**.
+Change the port with `MATHNB_DEMO_PORT=2740 bash scripts/start_demo.sh`.
+Press Ctrl+C in the terminal to stop. The default project is `.local/demo-project`;
+the demos do not save over your existing notebook.
+
+If the complete workbench is already running, its `/demo/`, `/demo/euler.html`, and
+`/demo/geometry.html` routes also work. If you configured an access token, log in
+through the built workbench first. Do not use `--no-compute` for Euler execution.
+
+GitHub's HTML file view shows source, not a running Python application. Opening
+`demo/index.html` as a local file supports static reading and the geometry checks;
+**Euler execution requires the Python service**, not a generic static HTTP server.
+Assets are local to this repository; selecting a photo does not upload it.
+
+## Project Euler: edit, run, and verify Python
+
+1. Open **Project Euler** from the gallery.
+2. Click **Run & verify**. The default result is `233168`, with `9/9 passed`.
+3. Click **Load buggy example**, then **Run & verify** again. The XOR bug omits
+   multiples of 15; `N=16` is a counterexample (expected 60, got 45).
+4. Restore the correct code or edit `solve(limit)` and N yourself.
+5. **Run code** executes once without tests. **Python console output** shows prints
+   separately from the returned result. Ctrl/Cmd+Enter runs verification.
+
+Execution uses `/api/run` and two marimo cells: implementation and call/verification.
+Eight fixed cases cover boundaries and overlap; a ninth checks the current N with
+an independent inclusion–exclusion formula. Finite tests are not a formal proof.
+Python runs with the server user's permissions, so use trusted code.
+
+### Execution fix and troubleshooting
+
+The previous demo encoded results in a line printed to stdout. A debug print such
+as `print("debug: ", end="")` prepended text to that line, making a correct
+calculation appear to fail. The demo now reads JSON from the verification cell's
+**return value**, independently of stdout. Debug prints cannot corrupt it.
+
+Malformed Python also used to trigger an internal marimo `NoneType` error during
+projection. Syntax is now checked before projection and attributed to the source
+cell. Other compilation/setup failures return structured execution errors instead
+of a generic worker failure. Exception names are retained even for `AssertionError()`
+with an empty message. The launcher checks pinned dependency versions because
+successful imports alone do not guarantee compatibility with marimo's internal APIs.
+
+- **Static view / compute service unavailable:** start the launcher and use its
+  address; double-clicking HTML or using a static server does not start Python.
+- **Computation disabled:** restart without `--no-compute`.
+- **Another calculation is running:** wait for it to finish, then run again.
+- **SyntaxError / NameError:** correct the implementation and define `solve(limit)`.
+- **Worker could not start:** stop and restart `scripts/start_demo.sh` to check pinned
+  packages. Keep the exact error if it persists; OS-specific startup errors need
+  their own diagnosis. The original user's error was not supplied, so the reproduced
+  stdout bug is not assumed to be their only possible failure.
+
+## Geometry & Topology: original, transcript, and proof review
+
+The user attributes the manuscript to Problem 4 of the 2025 S.-T. Yau College
+Student Mathematics Contests, Geometry & Topology. The official paper has not been
+independently checked. The transcribed statement is:
+**ℂP² cannot be immersed in ℝ⁶.**
+
+1. Click **Choose the original photo** to display your saved copy locally, then
+   **Expand image** to inspect it.
+2. Compare it with the editable English transcript, translated from the Chinese
+   manuscript provided in the conversation. This is **not automatic OCR**.
+3. Click **Check manuscript steps**. The actual mod-2 calculation gives
+   `(1+a+a²)⁻¹=1+a` in `F₂[a]/(a³)`. A rank-2 bundle may have `w₂=a`, so the
+   manuscript has not yet established a contradiction.
+4. Expand **the Pontryagin and Euler class argument**: `p₁(TCP²)=3h²`,
+   `e(ν)=mh`, and `p₁(ν)=m²h²` force `3+m²=0`, impossible for an integer.
+5. Try integer values of m. They illustrate the obstruction; the proof uses
+   `m²≥0` for every integer, not finite enumeration.
+6. Edit the transcript, then **Download transcript & review**. Editing invalidates
+   the prepared review. This page does not automatically grade a different proof.
+
+The feedback is a mathematical review of this specific manuscript, not a general
+AI proof checker. The original photo remains separate from the transcript.
+
+### Original image status
+
+The image was visible in the conversation, but no downloadable file or readable
+local image path was available to the tools. **The original photo is not in Git.**
+The page states this clearly and offers local selection, without a synthetic substitute.
+
+Once readable image bytes are available, add the actual PNG at
+`demo/assets/geometry-topology-q4.png`. For another format, convert it properly or
+update the page's path; do not just rename its extension.
+
+## Reproduce validation
+
+Use a disposable compute-enabled project, not a personal notebook:
+
+```bash
+node demo/geometry-review.test.cjs
+node scripts/demo_smoke.cjs http://127.0.0.1:2735
+```
+
+The browser script requires the repository's Playwright development dependency and
+Chromium (`CHROMIUM_PATH` overrides `/usr/bin/chromium`). It checks real marimo
+correct/buggy/runtime/syntax/empty-assertion cases, unterminated debug prints,
+English UI, mobile layouts, proof-review invalidation, and a real JSON download.
+It checks the honest missing-photo state, or the bundled original if present.

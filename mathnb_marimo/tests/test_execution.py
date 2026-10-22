@@ -67,6 +67,15 @@ class TestExecute(unittest.TestCase):
         error = result.error_for(doc.blocks[1].id)
         self.assertIsInstance(error, ZeroDivisionError)
 
+    def test_syntax_error_is_reported_before_marimo_projection(self) -> None:
+        for body in ("def solve(:", "```python\ndef solve(:\n```"):
+            with self.subTest(body=body):
+                block = make_block("code", body=body)
+                result = execute(Document([make_block("code", body="x = 1"), block]))
+                self.assertFalse(result.succeeded)
+                self.assertEqual(result.failed_block_id, block.id)
+                self.assertIsInstance(result.error_for(block.id), SyntaxError)
+
     def test_name_error_is_attributed_to_block(self) -> None:
         doc = Document([make_block("code", body="undefined_name")])
         result = execute(doc)

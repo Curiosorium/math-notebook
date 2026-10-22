@@ -262,6 +262,50 @@ class TestExecution(unittest.TestCase):
         self.assertFalse(result["succeeded"])
         self.assertIn("division by zero", result["cells"][self.code.id]["error"])
 
+    def test_compile_and_message_less_errors_are_reported(self):
+        self.server.compute = True
+        for code, expected in (
+            ("def solve(:", "SyntaxError"),
+            ("raise AssertionError()", "AssertionError"),
+        ):
+            with self.subTest(code=code):
+                status, result = self.request(
+                    "/api/run",
+                    {"blocks": [{"id": self.code.id, "type": "code", "body": code}]},
+                )
+                self.assertEqual(status, 200, result)
+                self.assertFalse(result["succeeded"])
+                errors = "\n".join(
+                    cell["error"] or "" for cell in result["cells"].values()
+                )
+                self.assertIn(expected, errors)
+
+    def test_cell_value_is_separate_from_unterminated_stdout(self):
+        self.server.compute = True
+        status, result = self.request(
+            "/api/run",
+            {
+                "blocks": [
+                    {
+                        "id": "d" * 32,
+                        "type": "code",
+                        "body": 'def solve(limit):\n    print("debug: ", end="")\n    return sum(n for n in range(1, limit) if n % 3 == 0 or n % 5 == 0)',
+                    },
+                    {
+                        "id": "e" * 32,
+                        "type": "code",
+                        "body": 'import json as _json\n_value = solve(1000)\n_json.dumps({"answer": _value})',
+                    },
+                ]
+            },
+        )
+        self.assertEqual(status, 200, result)
+        self.assertTrue(result["succeeded"], result)
+        self.assertEqual(
+            json.loads(result["cells"]["e" * 32]["output"])["answer"], 233168
+        )
+        self.assertEqual(result["stdout"], "debug: ")
+
     def test_one_controlled_execution_at_a_time(self):
         import time
 

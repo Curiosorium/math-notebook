@@ -13,6 +13,7 @@ Execution is synchronous and blocking; the caller owns the interpreter context.
 
 from __future__ import annotations
 
+import ast
 import re
 import traceback
 from dataclasses import dataclass, field, replace
@@ -20,7 +21,7 @@ from typing import TYPE_CHECKING, Any, Optional
 
 from mathnb import Document
 
-from .projection import project_document, to_marimo_ir
+from .projection import project_document, strip_code_fence, to_marimo_ir
 
 if TYPE_CHECKING:
     from types import TracebackType
@@ -124,6 +125,18 @@ def execute(
         return ExecutionResult()
 
     filename = filename or _DEFAULT_FILENAME
+
+    # marimo's serializer can dereference a missing AST on malformed Python.
+    # Report the user's syntax error with its stable block id before projection.
+    for block in document.blocks:
+        if block.type != "code":
+            continue
+        try:
+            ast.parse(strip_code_fence(block.body), filename=filename)
+        except SyntaxError as error:
+            return ExecutionResult(
+                cell_results={block.id: CellResult(block_id=block.id, error=error)}
+            )
 
     ir = to_marimo_ir(document, filename=filename)
     code_names = {entry.cell_name for entry in projection.entries}

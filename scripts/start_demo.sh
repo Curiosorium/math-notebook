@@ -14,8 +14,31 @@ if [[ -z "$python_bin" ]]; then
     python_bin="$repo_root/.venv/bin/python"
   fi
 fi
-if ! "$python_bin" -c 'import marimo, sympy' >/dev/null 2>&1; then
+dependencies_ready() {
+  "$python_bin" - "$repo_root/requirements-workbench.txt" <<'PYTHON'
+import importlib.metadata
+from pathlib import Path
+import sys
+
+for line in Path(sys.argv[1]).read_text().splitlines():
+    requirement = line.split("#", 1)[0].strip()
+    if not requirement:
+        continue
+    name, expected = requirement.split("==")
+    try:
+        if importlib.metadata.version(name) != expected:
+            raise SystemExit(1)
+    except importlib.metadata.PackageNotFoundError:
+        raise SystemExit(1)
+# Also catch an installed package with missing or broken transitive dependencies.
+import marimo
+import sympy
+PYTHON
+}
+if ! dependencies_ready; then
+  echo 'Installing the pinned computation dependencies…'
   "$python_bin" -m pip install -r requirements-workbench.txt
+  dependencies_ready
 fi
 port="${MATHNB_DEMO_PORT:-2735}"
 if [[ ! "$port" =~ ^[0-9]+$ ]] || ((10#$port < 1 || 10#$port > 65535)); then
