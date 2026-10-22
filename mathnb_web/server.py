@@ -19,6 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
+from . import DEMO_VERSION
 from .service import MAX_BYTES, Conflict, DocumentService
 
 REPO = Path(__file__).resolve().parents[1]
@@ -95,6 +96,7 @@ class Handler(BaseHTTPRequestHandler):
                     200,
                     {
                         "compute_enabled": self.server.compute,
+                        "demo_version": DEMO_VERSION,
                         "authenticated": self.authorized(),
                         "compute_running": self.server.run_lock.locked(),
                     },
@@ -270,7 +272,10 @@ class Handler(BaseHTTPRequestHandler):
                 if len(result) > 2 * 1024 * 1024:
                     return 413, {"error": "计算输出过大。"}
                 if process.returncode != 0:
-                    return 422, {"error": "计算进程失败；请检查代码与运行依赖。"}
+                    return 422, {
+                        "error": "Python worker exited unexpectedly. Run scripts/check_compute.py with the demo interpreter to diagnose startup.",
+                        "exit_code": process.returncode,
+                    }
                 return 200, json.loads(result)
 
 

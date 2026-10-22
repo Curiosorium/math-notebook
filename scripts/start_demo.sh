@@ -46,6 +46,8 @@ if [[ ! "$port" =~ ^[0-9]+$ ]] || ((10#$port < 1 || 10#$port > 65535)); then
   exit 2
 fi
 project="${MATHNB_DEMO_PROJECT:-$repo_root/.local/demo-project}"
+echo 'Checking real marimo execution before starting the server…'
+"$python_bin" scripts/check_compute.py
 echo "Demo gallery (on your own computer): http://127.0.0.1:$port/demo/"
 echo 'Open the gallery, then choose Project Euler or Geometry & Topology.'
 echo 'Keep this terminal open. Press Ctrl+C to stop.'

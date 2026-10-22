@@ -139,6 +139,9 @@
         "_json.dumps(_demo_result)";
       try {
         const status = await api("status");
+        if (status.demo_version !== "en-2026-10-23.2") {
+          throw new Error("An older server is still running. Stop it with Ctrl+C and restart scripts/start_demo.sh, then use the newly printed address.");
+        }
         if (!status.authenticated)
           throw new Error("Sign in to the workbench before running Python.");
         if (!status.compute_enabled)

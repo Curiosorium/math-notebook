@@ -6,13 +6,25 @@ import json
 import sys
 
 
-def main():
+def apply_resource_limits():
     import resource
 
+    def cap(kind, requested):
+        _, hard = resource.getrlimit(kind)
+        value = requested if hard == resource.RLIM_INFINITY else min(requested, hard)
+        resource.setrlimit(kind, (value, value))
+
+    cap(resource.RLIMIT_FSIZE, 8 * 1024 * 1024)
+    # Darwin does not offer a reliable RLIMIT_AS cap for Python's VM mappings.
+    # Keep the Linux cap; the parent enforces the execution timeout on both OSes.
+    if sys.platform.startswith("linux"):
+        cap(resource.RLIMIT_AS, 2 * 1024**3)
+
+
+def run():
+    apply_resource_limits()
     from mathnb.model import Block
 
-    resource.setrlimit(resource.RLIMIT_FSIZE, (8 * 1024 * 1024, 8 * 1024 * 1024))
-    resource.setrlimit(resource.RLIMIT_AS, (2 * 1024**3, 2 * 1024**3))
     from mathnb import Document
     from mathnb_marimo.execution import execute
 
@@ -57,6 +69,27 @@ def main():
             ensure_ascii=False,
         )
     )
+
+
+def main():
+    try:
+        run()
+    except Exception as error:  # noqa: BLE001 - report worker startup failures as JSON.
+        print(
+            json.dumps(
+                {
+                    "cells": {
+                        "__startup__": {
+                            "output": "",
+                            "error": f"{type(error).__name__}: {error}",
+                        }
+                    },
+                    "stdout": "",
+                    "stderr": "",
+                    "succeeded": False,
+                }
+            )
+        )
 
 
 if __name__ == "__main__":

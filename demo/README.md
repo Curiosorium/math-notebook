@@ -20,6 +20,10 @@ GitHub authentication. The launcher creates `.venv` when needed and checks the
 **exact pinned marimo and SymPy versions**, installing requirements when absent or
 different. **No Node installation or frontend build is needed for these demos.**
 
+Before opening a port, the launcher executes a real Euler computation. It must print
+`PASS: real marimo execution returned 233168`. The page footer identifies this
+release as `en-2026-10-23.2`. Startup failures now include their actual exception.
+
 Keep the terminal open. On that same computer, enter this address in your browser:
 
 ```text
@@ -127,3 +131,24 @@ Chromium (`CHROMIUM_PATH` overrides `/usr/bin/chromium`). It checks real marimo
 correct/buggy/runtime/syntax/empty-assertion cases, unterminated debug prints,
 English UI, mobile layouts, proof-review invalidation, and a real JSON download.
 It checks the honest missing-photo state, or the bundled original if present.
+
+## Updating an older Chinese demo on macOS
+
+Stop the old server with Ctrl+C. From the repository directory, run each command
+separately and wait for it to finish:
+
+```bash
+git pull --ff-only origin main
+git log -1 --oneline
+MATHNB_DEMO_PORT=2743 bash scripts/start_demo.sh
+```
+
+Then open `http://127.0.0.1:2743/demo/`. A fresh port avoids an older process left
+running on another port. Confirm that the footer reads `English edition` and
+`en-2026-10-23.2`. If Git reports an error, do not skip it; share the exact output.
+
+The worker's 2 GiB address-space cap is now Linux-only: Darwin's address-space
+limits are not suitable for this Python runtime. Both platforms retain the
+execution timeout and file-size cap. This branch is regression-tested with mocked
+platform/resource APIs; actual macOS hardware is not available in the cloud test
+environment. The launcher's real calculation on your Mac is the readiness check.
