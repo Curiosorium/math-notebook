@@ -26,6 +26,12 @@ cd /Users/pengyaoxuan/Downloads/python/math-notebook
 - **PyPI（运行时）**：`pip install marimo`（本地 venv，走国内镜像较快）。
 - **源码（fork/修改前端所需）**：`git clone --depth 1 https://github.com/marimo-team/marimo.git upstream`，或下载 `https://github.com/marimo-team/marimo/archive/refs/heads/main.zip`。本环境到 github.com 传输较慢，源码落地后可经镜像/代理加速。
 
+## 源码与入口（已就位）
+
+- 源码 tarball 已解包至 `upstream/`（git 忽略，仅作 fork/勘察参考）。
+- 后端入口已 `rg` 定位：`_schemas/serialization.py`（`NotebookSerializationV1`/`CellDef`）、`_ast/load.py`（`load_notebook_ir`）、`_runtime/app/script_runner.py`（`AppScriptRunner`）、`_convert/markdown/`（`.md`↔IR，flavor 插件化）、`_session/notebook/serializer.py`（`NotebookSerializer` 协议 + 扩展名分发）。
+- 前端入口已定位：`frontend/src/core/cells/`（`cells.ts`、`document-changes.ts`、`ids.ts`、`cell.ts` 等）。
+
 ## 下一步
 
-源码就位后：`rg` 定位 `frontend/src/core/cells/types.ts`、`document-changes.ts`、`marimo/_session/notebook/serializer.py`、`marimo/_convert/markdown/`、`marimo/_server/rtc/doc.py` 等入口，再把 `mathnb` 核心包接入序列化/存储边界。
+后端投影 + 执行已接入（`mathnb_marimo/`，见 [ADR-003](adr/ADR-003-code-projection-adapter.md)）。剩余：把 `mathnb` 的 sidecar 读写接入 marimo 的 serializer/storage 边界，以及 fork `upstream/frontend` 做前端编辑器。

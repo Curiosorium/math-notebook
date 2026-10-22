@@ -12,3 +12,5 @@ venv/
 marimo-src.tar.gz
 gh.zip
 gh_*/
+# Upstream marimo source checkout (reference for the fork; not vendored)
+upstream/
