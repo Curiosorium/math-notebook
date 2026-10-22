@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# macOS
+.DS_Store
+
+# Download / build artifacts (not part of the source tree)
+marimo-src.tar.gz
+gh.zip
+gh_*/

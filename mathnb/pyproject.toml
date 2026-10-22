@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mathnb"
+version = "0.1.0"
+description = "Core document model and sidecar storage for the math-notebook workbench (marimo extension)"
+requires-python = ">=3.10"
+# Intentionally zero third-party runtime dependencies: this layer is the
+# authoritative document model / storage authority and must be testable in
+# isolation and integrable into marimo's Python backend without version churn.
+dependencies = []
+
+[project.optional-dependencies]
+dev = []
+
+[tool.setuptools.packages.find]
+include = ["mathnb*"]
+
+[tool.setuptools.package-data]
+mathnb = ["py.typed"]
