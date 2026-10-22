@@ -1,0 +1,377 @@
+:root {
+  font-family: Inter, "Noto Sans SC", system-ui, sans-serif;
+  color: #233047;
+  background: #f5f4ef;
+  line-height: 1.6;
+  font-synthesis: none;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+button,
+a,
+select {
+  touch-action: manipulation;
+}
+button {
+  border: 1px solid #d5d9df;
+  border-radius: 7px;
+  background: white;
+  color: inherit;
+  padding: 5px 11px;
+  cursor: pointer;
+}
+button:hover {
+  background: #edf1f8;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+button[aria-pressed="true"],
+.primary {
+  background: #274d6a;
+  color: white;
+}
+.primary:hover {
+  background: #1b3b55;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid #5ca8d7;
+  outline-offset: 2px;
+}
+a {
+  color: #276087;
+}
+header {
+  padding: 22px max(24px, calc((100vw - 1350px)/2));
+  background: #fff;
+  border-bottom: 1px solid #ddd;
+  display: flex;
+  gap: 25px;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+}
+h1 {
+  font-family: Georgia, serif;
+  font-size: 26px;
+  margin: 0;
+}
+.eyebrow {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  color: #677d89;
+}
+[role="status"] {
+  font-size: 12px;
+  color: #5b697a;
+}
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+main {
+  max-width: 1400px;
+  margin: auto;
+  padding: 22px;
+}
+article {
+  max-width: 900px;
+  margin: auto;
+}
+article.wide {
+  max-width: 1250px;
+}
+.block {
+  background: white;
+  padding: 16px 23px 24px;
+  border: 1px solid #e1e2df;
+  border-radius: 10px;
+  margin: 18px 0;
+  box-shadow: 0 2px 6px #26324405;
+  scroll-margin-top: 20px;
+}
+.block-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 14px;
+  font-size: 11px;
+  color: #72808b;
+}
+.block-toolbar span {
+  margin-right: auto;
+}
+.block-toolbar button {
+  font-size: 11px;
+  padding: 2px 7px;
+}
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+.tools input:not([type="color"]):not([type="file"]) {
+  width: 110px;
+}
+.tools input[type="file"] {
+  max-width: 240px;
+}
+.tools input[type="number"] {
+  width: 65px;
+}
+.tools label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.prose {
+  font-family: Georgia, "Noto Serif SC", serif;
+  font-size: 17px;
+}
+.prose h2 {
+  font-size: 23px;
+}
+.prose a {
+  overflow-wrap: anywhere;
+}
+.text-editor,
+.code-editor,
+textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #dce0e7;
+  border-radius: 5px;
+  resize: vertical;
+  line-height: 1.6;
+  tab-size: 4;
+}
+.text-editor {
+  min-height: 180px;
+}
+.code-editor {
+  min-height: 120px;
+  font-family: ui-monospace, monospace;
+  background: #f5f7fa;
+  font-size: 14px;
+}
+.output,
+.console pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: #edf5f2;
+  padding: 12px;
+  border-radius: 6px;
+}
+.notice {
+  background: #eaf3f9;
+  border: 1px solid #c8dbe8;
+  border-radius: 7px;
+  padding: 12px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+.error {
+  background: #fff0ed;
+  color: #9d3628;
+  padding: 12px;
+  border-radius: 7px;
+  white-space: pre-wrap;
+}
+.drawing {
+  width: 100%;
+  display: block;
+  background-image: radial-gradient(#dde2eb 0.7px, transparent 0.7px);
+  background-size: 15px 15px;
+  border: 1px solid #e2e6ed;
+  border-radius: 6px;
+  touch-action: none;
+  user-select: none;
+}
+.drawing text {
+  user-select: none;
+  fill: #233047;
+}
+.selected-object {
+  filter: drop-shadow(0 0 3px #4099ed);
+}
+small {
+  color: #71808a;
+  font-size: 11px;
+}
+.pdf-page {
+  position: relative;
+  max-width: 100%;
+  overflow: auto;
+  min-height: 120px;
+}
+.pdf-page canvas {
+  display: block;
+}
+.pdf-page .textLayer {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.reader textarea {
+  min-height: 70px;
+}
+.reader p {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.epub-view {
+  background: white;
+  min-height: 520px;
+}
+.document-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  max-width: 900px;
+  margin: auto;
+}
+select {
+  border: 1px solid #d5d9df;
+  border-radius: 5px;
+  padding: 4px;
+  background: white;
+}
+input {
+  border: 1px solid #d5d9df;
+  border-radius: 4px;
+  padding: 4px;
+  min-width: 0;
+}
+.add-block {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 18px;
+}
+.console {
+  max-width: 900px;
+  margin: auto;
+}
+footer {
+  text-align: center;
+  color: #7c8791;
+  padding: 25px;
+  font-size: 11px;
+}
+figure img {
+  max-width: 100%;
+}
+figcaption {
+  color: #667784;
+  font-size: 13px;
+}
+.login {
+  max-width: 450px;
+  margin: 100px auto;
+}
+.login form {
+  display: grid;
+  gap: 15px;
+}
+.login label {
+  display: grid;
+  gap: 10px;
+}
+@media (max-width: 700px) {
+  main {
+    padding: 10px;
+  }
+  .block {
+    padding: 12px;
+  }
+  .header-actions {
+    font-size: 11px;
+  }
+  header {
+    padding: 14px;
+  }
+  .prose {
+    font-size: 16px;
+  }
+  .tools {
+    gap: 5px;
+  }
+  .document-controls {
+    flex-wrap: wrap;
+  }
+}
+@media print {
+  header,
+  .tools,
+  .block-toolbar,
+  .add-block,
+  .document-controls,
+  .notice,
+  footer,
+  .error {
+    display: none !important;
+  }
+  main {
+    padding: 0;
+  }
+  article {
+    max-width: 100% !important;
+  }
+  .block {
+    break-inside: avoid;
+    box-shadow: none;
+    border: none;
+    padding: 12px;
+    margin: 0;
+  }
+  .drawing {
+    max-height: 300px;
+  }
+  .pdf-page,
+  .epub-view {
+    display: none;
+  }
+  .code-editor {
+    border: none;
+    background: none;
+    field-sizing: content;
+    resize: none;
+  }
+  body {
+    background: white;
+  }
+  .text-editor {
+    field-sizing: content;
+  }
+}
+
+.formula-label {
+  font-size: 20px;
+  line-height: 1.3;
+  user-select: none;
+}
+.formula-label p {
+  margin: 0;
+}

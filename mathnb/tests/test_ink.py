@@ -46,6 +46,16 @@ class TestInk(unittest.TestCase):
         self.assertIn("<svg", svg)
         self.assertIn("stroke", svg)
 
+    def test_svg_translates_each_axis_independently(self):
+        ink = InkDocument(id="b" * 32, strokes=[Stroke(
+            id="a" * 32, points=[Point(100, 200), Point(120, 230)]
+        )])
+        original = ink.to_json()
+        svg = ink.to_svg(scale=2, padding=8)
+        self.assertIn('viewBox="0 0 56.00 76.00"', svg)
+        self.assertIn('M 8.00,8.00 L 48.00,68.00', svg)
+        self.assertEqual(ink.to_json(), original)
+
     def test_document_coordinates_stable(self):
         # A stroke's coordinates are stored verbatim; display transform is not
         # applied to the data.

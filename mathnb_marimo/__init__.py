@@ -24,6 +24,11 @@ from .projection import (
     cell_name_for,
     code_sources_from_ir,
     project_document,
+    parse_cell_name,
+    strip_code_fence,
+    wrap_code_fence,
+    text_cell_code,
+    markdown_from_text_cell_code,
     to_marimo_ir,
 )
 from .serializer import (
@@ -47,6 +52,11 @@ __all__ = [
     "is_mathnb_markdown",
     "is_mathnb_project_path",
     "project_document",
+    "parse_cell_name",
+    "strip_code_fence",
+    "wrap_code_fence",
+    "text_cell_code",
+    "markdown_from_text_cell_code",
     "select_serializer",
     "to_marimo_ir",
 ]

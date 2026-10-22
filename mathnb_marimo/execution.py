@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import re
 import traceback
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Optional
 
 from mathnb import Document
@@ -126,6 +126,8 @@ def execute(
     filename = filename or _DEFAULT_FILENAME
 
     ir = to_marimo_ir(document, filename=filename)
+    code_names = {entry.cell_name for entry in projection.entries}
+    ir = replace(ir, cells=[cell for cell in ir.cells if cell.name in code_names])
     app = load_notebook_ir(ir, filepath=filename)
     internal = InternalApp(app)
 

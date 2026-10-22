@@ -1,0 +1,819 @@
+diff --git a/frontend/src/__mocks__/notebook.ts b/frontend/src/__mocks__/notebook.ts
+index ba2da0d..78768a0 100644
+--- a/frontend/src/__mocks__/notebook.ts
++++ b/frontend/src/__mocks__/notebook.ts
+@@ -30,6 +30,7 @@ export const MockNotebook = {
+     return {
+       cellData: Objects.mapValues(cellData, (data, cid) => ({
+         id: cid,
++        blockType: "code",
+         code: "",
+         name: `cell-${cid}`,
+         config: {
+diff --git a/frontend/src/components/editor/cell/useRunCells.ts b/frontend/src/components/editor/cell/useRunCells.ts
+index 67ca79b..3d3b17d 100644
+--- a/frontend/src/components/editor/cell/useRunCells.ts
++++ b/frontend/src/components/editor/cell/useRunCells.ts
+@@ -87,6 +87,10 @@ export async function runCells({
+   }
+ 
+   const { cellHandles, cellData } = notebook;
++  cellIds = cellIds.filter((cellId) => cellData[cellId]?.blockType === "code");
++  if (cellIds.length === 0) {
++    return;
++  }
+ 
+   const codes: string[] = [];
+   for (const cellId of cellIds) {
+diff --git a/frontend/src/components/editor/notebook-cell.tsx b/frontend/src/components/editor/notebook-cell.tsx
+index f5b53df..9213993 100644
+--- a/frontend/src/components/editor/notebook-cell.tsx
++++ b/frontend/src/components/editor/notebook-cell.tsx
+@@ -1,4 +1,5 @@
+ /* Copyright 2026 Marimo. All rights reserved. */
++import { MathNotebookTextCell } from "./cell/math-notebook-text-cell";
+ import { closeCompletion, completionStatus } from "@codemirror/autocomplete";
+ import type { EditorView } from "@codemirror/view";
+ import clsx from "clsx";
+@@ -272,6 +273,7 @@ export interface CellProps {
+ const CellComponent = (props: CellProps) => {
+   const { cellId, mode } = props;
+   const ref = useCellHandle(cellId);
++  const cellData = useCellData(cellId);
+ 
+   useCellRenderCount().countRender();
+ 
+@@ -293,6 +295,10 @@ const CellComponent = (props: CellProps) => {
+     [editorView],
+   );
+ 
++  if (cellData.blockType === "text") {
++    return <MathNotebookTextCell cellId={cellId} mode={mode} />;
++  }
++
+   if (cellId === SETUP_CELL_ID) {
+     return (
+       <SetupCellComponent
+diff --git a/frontend/src/components/editor/renderers/slides-layout/__tests__/plugin.test.ts b/frontend/src/components/editor/renderers/slides-layout/__tests__/plugin.test.ts
+index 802679e..a19dc91 100644
+--- a/frontend/src/components/editor/renderers/slides-layout/__tests__/plugin.test.ts
++++ b/frontend/src/components/editor/renderers/slides-layout/__tests__/plugin.test.ts
+@@ -10,6 +10,7 @@ import { Logger } from "@/utils/Logger";
+ 
+ function makeCell(id: string, code = "print('hi')"): CellData {
+   return {
++    blockType: "code",
+     id: cellId(id),
+     name: id,
+     code,
+diff --git a/frontend/src/components/markdown/__tests__/markdown-renderer.test.tsx b/frontend/src/components/markdown/__tests__/markdown-renderer.test.tsx
+index 05f0ad3..78a980c 100644
+--- a/frontend/src/components/markdown/__tests__/markdown-renderer.test.tsx
++++ b/frontend/src/components/markdown/__tests__/markdown-renderer.test.tsx
+@@ -4,6 +4,16 @@ import { describe, expect, it } from "vitest";
+ import { MarkdownRenderer } from "../markdown-renderer";
+ 
+ describe("MarkdownRenderer", () => {
++  it("renders single-dollar math for mathnb text without Python", async () => {
++    const { container } = render(
++      <MarkdownRenderer content={"## 定理\n\n$E=mc^2$"} inlineMath={true} />,
++    );
++    await waitFor(() =>
++      expect(container.querySelector(".katex")).toBeInTheDocument(),
++    );
++    expect(screen.getByRole("heading", { name: "定理" })).toBeInTheDocument();
++  });
++
+   // Regression test for https://github.com/marimo-team/marimo/issues/9847
+   it("preserves class names on raw HTML (e.g. marimo admonitions)", async () => {
+     const { container } = render(
+diff --git a/frontend/src/components/markdown/markdown-renderer.tsx b/frontend/src/components/markdown/markdown-renderer.tsx
+index 2396e60..da460a3 100644
+--- a/frontend/src/components/markdown/markdown-renderer.tsx
++++ b/frontend/src/components/markdown/markdown-renderer.tsx
+@@ -190,30 +190,41 @@ const COMPONENTS: Components = {
+ 
+ // Lazy-load the math plugin to keep katex (~264 KB) out of the critical path.
+ // The first render works without math; once loaded, it re-renders with math support.
+-let mathPluginCache: StreamdownProps["plugins"] | undefined;
+-const useMathPlugin = () => {
++const mathPluginCache = new Map<boolean, StreamdownProps["plugins"]>();
++const useMathPlugin = (inlineMath: boolean) => {
+   const { data: plugins } = useAsyncData(async () => {
+-    if (mathPluginCache) {
+-      return mathPluginCache;
++    if (mathPluginCache.has(inlineMath)) {
++      return mathPluginCache.get(inlineMath);
+     }
+     const mod = await import("@streamdown/math");
+-    mathPluginCache = { math: mod.math };
+-    return mathPluginCache;
+-  }, []);
++    const plugins = {
++      math: mod.createMathPlugin({ singleDollarTextMath: inlineMath }),
++    };
++    mathPluginCache.set(inlineMath, plugins);
++    return plugins;
++  }, [inlineMath]);
+   return plugins;
+ };
+ 
+-export const MarkdownRenderer = memo(({ content }: { content: string }) => {
+-  const plugins = useMathPlugin();
+-  return (
+-    <Streamdown
+-      components={COMPONENTS}
+-      plugins={plugins}
+-      rehypePlugins={REHYPE_PLUGINS}
+-      className="mo-markdown-renderer"
+-    >
+-      {content}
+-    </Streamdown>
+-  );
+-});
++export const MarkdownRenderer = memo(
++  ({
++    content,
++    inlineMath = false,
++  }: {
++    content: string;
++    inlineMath?: boolean;
++  }) => {
++    const plugins = useMathPlugin(inlineMath);
++    return (
++      <Streamdown
++        components={COMPONENTS}
++        plugins={plugins}
++        rehypePlugins={REHYPE_PLUGINS}
++        className="mo-markdown-renderer"
++      >
++        {content}
++      </Streamdown>
++    );
++  },
++);
+ MarkdownRenderer.displayName = "MarkdownRenderer";
+diff --git a/frontend/src/core/cells/__tests__/__snapshots__/cells.test.ts.snap b/frontend/src/core/cells/__tests__/__snapshots__/cells.test.ts.snap
+index 6ea1cec..9d5e2a1 100644
+--- a/frontend/src/core/cells/__tests__/__snapshots__/cells.test.ts.snap
++++ b/frontend/src/core/cells/__tests__/__snapshots__/cells.test.ts.snap
+@@ -2,6 +2,7 @@
+ 
+ exports[`cell reducer > can initialize stdin > initial state 1`] = `
+ {
++  "blockType": "code",
+   "code": "",
+   "config": {
+     "column": null,
+@@ -32,6 +33,7 @@ exports[`cell reducer > can initialize stdin > initial state 1`] = `
+ 
+ exports[`cell reducer > can initialize stdin > prepared for run 1`] = `
+ {
++  "blockType": "code",
+   "code": "",
+   "config": {
+     "column": null,
+@@ -62,6 +64,7 @@ exports[`cell reducer > can initialize stdin > prepared for run 1`] = `
+ 
+ exports[`cell reducer > can initialize stdin > queued message received 1`] = `
+ {
++  "blockType": "code",
+   "code": "",
+   "config": {
+     "column": null,
+@@ -92,6 +95,7 @@ exports[`cell reducer > can initialize stdin > queued message received 1`] = `
+ 
+ exports[`cell reducer > can initialize stdin > running message received 1`] = `
+ {
++  "blockType": "code",
+   "code": "",
+   "config": {
+     "column": null,
+@@ -122,6 +126,7 @@ exports[`cell reducer > can initialize stdin > running message received 1`] = `
+ 
+ exports[`cell reducer > can initialize stdin > second stdin requested 1`] = `
+ {
++  "blockType": "code",
+   "code": "",
+   "config": {
+     "column": null,
+@@ -172,6 +177,7 @@ exports[`cell reducer > can initialize stdin > second stdin requested 1`] = `
+ 
+ exports[`cell reducer > can initialize stdin > stdin answered 1`] = `
+ {
++  "blockType": "code",
+   "code": "",
+   "config": {
+     "column": null,
+@@ -216,6 +222,7 @@ exports[`cell reducer > can initialize stdin > stdin answered 1`] = `
+ 
+ exports[`cell reducer > can initialize stdin > stdin requested 1`] = `
+ {
++  "blockType": "code",
+   "code": "",
+   "config": {
+     "column": null,
+@@ -259,6 +266,7 @@ exports[`cell reducer > can initialize stdin > stdin requested 1`] = `
+ 
+ exports[`cell reducer > can initialize stdin > stdout received 1`] = `
+ {
++  "blockType": "code",
+   "code": "",
+   "config": {
+     "column": null,
+@@ -296,6 +304,7 @@ exports[`cell reducer > can initialize stdin > stdout received 1`] = `
+ 
+ exports[`cell reducer > can initialize stdin > stdout verified 1`] = `
+ {
++  "blockType": "code",
+   "code": "",
+   "config": {
+     "column": null,
+@@ -333,6 +342,7 @@ exports[`cell reducer > can initialize stdin > stdout verified 1`] = `
+ 
+ exports[`cell reducer > can receive console when the cell is idle and will clear when starts again > console cleared while running 1`] = `
+ {
++  "blockType": "code",
+   "code": "",
+   "config": {
+     "column": null,
+@@ -363,6 +373,7 @@ exports[`cell reducer > can receive console when the cell is idle and will clear
+ 
+ exports[`cell reducer > can receive console when the cell is idle and will clear when starts again > console received while idle 1`] = `
+ {
++  "blockType": "code",
+   "code": "",
+   "config": {
+     "column": null,
+@@ -400,6 +411,7 @@ exports[`cell reducer > can receive console when the cell is idle and will clear
+ 
+ exports[`cell reducer > can receive console when the cell is idle and will clear when starts again > initial state 1`] = `
+ {
++  "blockType": "code",
+   "code": "",
+   "config": {
+     "column": null,
+@@ -430,6 +442,7 @@ exports[`cell reducer > can receive console when the cell is idle and will clear
+ 
+ exports[`cell reducer > can receive console when the cell is idle and will clear when starts again > prepared for run 1`] = `
+ {
++  "blockType": "code",
+   "code": "",
+   "config": {
+     "column": null,
+@@ -467,6 +480,7 @@ exports[`cell reducer > can receive console when the cell is idle and will clear
+ 
+ exports[`cell reducer > can receive console when the cell is idle and will clear when starts again > queued message received 1`] = `
+ {
++  "blockType": "code",
+   "code": "",
+   "config": {
+     "column": null,
+@@ -504,6 +518,7 @@ exports[`cell reducer > can receive console when the cell is idle and will clear
+ 
+ exports[`cell reducer > can run a stale cell > queued message received 1`] = `
+ {
++  "blockType": "code",
+   "code": "mo.slider()",
+   "config": {
+     "column": null,
+@@ -534,6 +549,7 @@ exports[`cell reducer > can run a stale cell > queued message received 1`] = `
+ 
+ exports[`cell reducer > can run a stale cell > stale inputs received 1`] = `
+ {
++  "blockType": "code",
+   "code": "mo.slider()",
+   "config": {
+     "column": null,
+@@ -564,6 +580,7 @@ exports[`cell reducer > can run a stale cell > stale inputs received 1`] = `
+ 
+ exports[`cell reducer > can run a stopped cell > ancestor stopped 1`] = `
+ {
++  "blockType": "code",
+   "code": "mo.md('This has an ancestor that was stopped')",
+   "config": {
+     "column": null,
+@@ -605,6 +622,7 @@ exports[`cell reducer > can run a stopped cell > ancestor stopped 1`] = `
+ 
+ exports[`cell reducer > can run a stopped cell > idle message received 1`] = `
+ {
++  "blockType": "code",
+   "code": "mo.md('This has an ancestor that was stopped')",
+   "config": {
+     "column": null,
+@@ -635,6 +653,7 @@ exports[`cell reducer > can run a stopped cell > idle message received 1`] = `
+ 
+ exports[`cell reducer > can run a stopped cell > queued after stop 1`] = `
+ {
++  "blockType": "code",
+   "code": "mo.md('This has an ancestor that was stopped')",
+   "config": {
+     "column": null,
+@@ -676,6 +695,7 @@ exports[`cell reducer > can run a stopped cell > queued after stop 1`] = `
+ 
+ exports[`cell reducer > can run a stopped cell > queued message received 1`] = `
+ {
++  "blockType": "code",
+   "code": "mo.md('This has an ancestor that was stopped')",
+   "config": {
+     "column": null,
+@@ -706,6 +726,7 @@ exports[`cell reducer > can run a stopped cell > queued message received 1`] = `
+ 
+ exports[`cell reducer > can run a stopped cell > running after stop 1`] = `
+ {
++  "blockType": "code",
+   "code": "mo.md('This has an ancestor that was stopped')",
+   "config": {
+     "column": null,
+@@ -736,6 +757,7 @@ exports[`cell reducer > can run a stopped cell > running after stop 1`] = `
+ 
+ exports[`cell reducer > can run cell and receive cell messages > code changed after revert 1`] = `
+ {
++  "blockType": "code",
+   "code": "import marimo as mo
+ import numpy",
+   "config": {
+@@ -779,6 +801,7 @@ import numpy",
+ 
+ exports[`cell reducer > can run cell and receive cell messages > code edited 1`] = `
+ {
++  "blockType": "code",
+   "code": "import marimo as mo",
+   "config": {
+     "column": null,
+@@ -809,6 +832,7 @@ exports[`cell reducer > can run cell and receive cell messages > code edited 1`]
+ 
+ exports[`cell reducer > can run cell and receive cell messages > code edited again 1`] = `
+ {
++  "blockType": "code",
+   "code": "import marimo as mo
+ import numpy",
+   "config": {
+@@ -852,6 +876,7 @@ import numpy",
+ 
+ exports[`cell reducer > can run cell and receive cell messages > code reverted 1`] = `
+ {
++  "blockType": "code",
+   "code": "import marimo as mo",
+   "config": {
+     "column": null,
+@@ -894,6 +919,7 @@ exports[`cell reducer > can run cell and receive cell messages > code reverted 1
+ 
+ exports[`cell reducer > can run cell and receive cell messages > console message received 1`] = `
+ {
++  "blockType": "code",
+   "code": "import marimo as mo",
+   "config": {
+     "column": null,
+@@ -931,6 +957,7 @@ exports[`cell reducer > can run cell and receive cell messages > console message
+ 
+ exports[`cell reducer > can run cell and receive cell messages > error response received 1`] = `
+ {
++  "blockType": "code",
+   "code": "import marimo as mo
+ import numpy",
+   "config": {
+@@ -981,6 +1008,7 @@ import numpy",
+ 
+ exports[`cell reducer > can run cell and receive cell messages > initial state 1`] = `
+ {
++  "blockType": "code",
+   "code": "",
+   "config": {
+     "column": null,
+@@ -1011,6 +1039,7 @@ exports[`cell reducer > can run cell and receive cell messages > initial state 1
+ 
+ exports[`cell reducer > can run cell and receive cell messages > interruption response received 1`] = `
+ {
++  "blockType": "code",
+   "code": "import marimo as mo
+ import numpy",
+   "config": {
+@@ -1059,6 +1088,7 @@ import numpy",
+ 
+ exports[`cell reducer > can run cell and receive cell messages > output received 1`] = `
+ {
++  "blockType": "code",
+   "code": "import marimo as mo",
+   "config": {
+     "column": null,
+@@ -1101,6 +1131,7 @@ exports[`cell reducer > can run cell and receive cell messages > output received
+ 
+ exports[`cell reducer > can run cell and receive cell messages > prepared for run 1`] = `
+ {
++  "blockType": "code",
+   "code": "import marimo as mo",
+   "config": {
+     "column": null,
+@@ -1131,6 +1162,7 @@ exports[`cell reducer > can run cell and receive cell messages > prepared for ru
+ 
+ exports[`cell reducer > can run cell and receive cell messages > queued message received 1`] = `
+ {
++  "blockType": "code",
+   "code": "import marimo as mo",
+   "config": {
+     "column": null,
+@@ -1161,6 +1193,7 @@ exports[`cell reducer > can run cell and receive cell messages > queued message
+ 
+ exports[`cell reducer > can run cell and receive cell messages > running message received 1`] = `
+ {
++  "blockType": "code",
+   "code": "import marimo as mo",
+   "config": {
+     "column": null,
+@@ -1191,6 +1224,7 @@ exports[`cell reducer > can run cell and receive cell messages > running message
+ 
+ exports[`cell reducer > errors reset status to idle > code edited 1`] = `
+ {
++  "blockType": "code",
+   "code": "import marimo as mo",
+   "config": {
+     "column": null,
+@@ -1221,6 +1255,7 @@ exports[`cell reducer > errors reset status to idle > code edited 1`] = `
+ 
+ exports[`cell reducer > errors reset status to idle > error response received 1`] = `
+ {
++  "blockType": "code",
+   "code": "import marimo as mo",
+   "config": {
+     "column": null,
+@@ -1262,6 +1297,7 @@ exports[`cell reducer > errors reset status to idle > error response received 1`
+ 
+ exports[`cell reducer > errors reset status to idle > initial state 1`] = `
+ {
++  "blockType": "code",
+   "code": "",
+   "config": {
+     "column": null,
+@@ -1292,6 +1328,7 @@ exports[`cell reducer > errors reset status to idle > initial state 1`] = `
+ 
+ exports[`cell reducer > errors reset status to idle > prepared for run 1`] = `
+ {
++  "blockType": "code",
+   "code": "import marimo as mo",
+   "config": {
+     "column": null,
+diff --git a/frontend/src/core/cells/__tests__/cells.test.ts b/frontend/src/core/cells/__tests__/cells.test.ts
+index 4fdd58e..e9a41df 100644
+--- a/frontend/src/core/cells/__tests__/cells.test.ts
++++ b/frontend/src/core/cells/__tests__/cells.test.ts
+@@ -3840,6 +3840,7 @@ describe("setCells snapshot preservation", () => {
+   const newCells: CellData[] = [
+     {
+       id: CELL_A,
++      blockType: "code",
+       name: "a",
+       code: "1",
+       edited: false,
+@@ -3850,6 +3851,7 @@ describe("setCells snapshot preservation", () => {
+     },
+     {
+       id: CELL_B,
++      blockType: "code",
+       name: "b",
+       code: "2",
+       edited: false,
+diff --git a/frontend/src/core/cells/__tests__/session.test.ts b/frontend/src/core/cells/__tests__/session.test.ts
+index 6c8afdc..58d95e4 100644
+--- a/frontend/src/core/cells/__tests__/session.test.ts
++++ b/frontend/src/core/cells/__tests__/session.test.ts
+@@ -302,6 +302,7 @@ describe("notebookStateFromSession", () => {
+           expand_output: false,
+         },
+         serializedEditorState: null,
++        blockType: "code",
+       });
+     });
+ 
+@@ -357,6 +358,7 @@ describe("notebookStateFromSession", () => {
+           expand_output: false,
+         },
+         serializedEditorState: null,
++        blockType: "code",
+       });
+     });
+ 
+@@ -394,6 +396,7 @@ describe("notebookStateFromSession", () => {
+           expand_output: false,
+         },
+         serializedEditorState: null,
++        blockType: "code",
+       });
+     });
+   });
+@@ -435,6 +438,7 @@ describe("notebookStateFromSession", () => {
+           expand_output: false,
+         },
+         serializedEditorState: null,
++        blockType: "code",
+       });
+       // Null result means no output.
+       expect(result.cellRuntime[CELL_1].consoleOutputs).toEqual([]);
+diff --git a/frontend/src/core/cells/session.ts b/frontend/src/core/cells/session.ts
+index 13a7aec..b22b8ce 100644
+--- a/frontend/src/core/cells/session.ts
++++ b/frontend/src/core/cells/session.ts
+@@ -8,6 +8,7 @@ import { parseOutline } from "../dom/outline";
+ import type { NotebookState } from "./cells";
+ import { CellId, SETUP_CELL_ID } from "./ids";
+ import {
++  blockTypeFromName,
+   type CellData,
+   type CellRuntimeState,
+   createCellRuntimeState,
+@@ -170,6 +171,7 @@ function createCellDataFromNotebook(
+   return {
+     id: cellId,
+     name: notebookCell.name ?? EMPTY_STRING,
++    blockType: blockTypeFromName(notebookCell.name ?? EMPTY_STRING),
+     code: notebookCell.code ?? EMPTY_STRING,
+     edited: false,
+     lastCodeRun: null,
+diff --git a/frontend/src/core/cells/types.ts b/frontend/src/core/cells/types.ts
+index bb7420d..18dade1 100644
+--- a/frontend/src/core/cells/types.ts
++++ b/frontend/src/core/cells/types.ts
+@@ -11,10 +11,19 @@ import type { Outline } from "./outline";
+ /**
+  * Create a new cell with default state.
+  */
++export type CellBlockType =
++  | "code"
++  | "text"
++  | "ink"
++  | "diagram"
++  | "reference"
++  | "image";
++
+ export function createCell({
+   id,
+   name = DEFAULT_CELL_NAME,
+   code = "",
++  blockType = blockTypeFromName(name),
+   lastCodeRun = null,
+   lastExecutionTime = null,
+   edited = false,
+@@ -31,6 +40,7 @@ export function createCell({
+     },
+     name: name,
+     code: code,
++    blockType,
+     edited: edited,
+     lastCodeRun: lastCodeRun,
+     lastExecutionTime: lastExecutionTime,
+@@ -71,7 +81,28 @@ export function createCellRuntimeState(
+ /**
+  * Data of the cell
+  */
++export function blockTypeFromName(name: string): CellBlockType {
++  const match = /^mb_(text|ink|diagram|reference|image)_[0-9a-f]{32}$/.exec(
++    name,
++  );
++  switch (match?.[1]) {
++    case "text":
++      return "text";
++    case "ink":
++      return "ink";
++    case "diagram":
++      return "diagram";
++    case "reference":
++      return "reference";
++    case "image":
++      return "image";
++    default:
++      return "code";
++  }
++}
++
+ export interface CellData {
++  blockType: CellBlockType;
+   id: CellId;
+   /** user-given name, or default */
+   name: string;
+diff --git a/frontend/src/core/kernel/__tests__/handlers.test.ts b/frontend/src/core/kernel/__tests__/handlers.test.ts
+index fa29524..4f373b5 100644
+--- a/frontend/src/core/kernel/__tests__/handlers.test.ts
++++ b/frontend/src/core/kernel/__tests__/handlers.test.ts
+@@ -98,6 +98,7 @@ describe("buildCellData", () => {
+     expect(cells).toMatchInlineSnapshot(`
+       [
+         {
++          "blockType": "code",
+           "code": "x = 1",
+           "config": {
+             "disabled": false,
+@@ -111,6 +112,7 @@ describe("buildCellData", () => {
+           "serializedEditorState": null,
+         },
+         {
++          "blockType": "code",
+           "code": "y = 2",
+           "config": {
+             "disabled": false,
+diff --git a/frontend/src/stories/cell.stories.tsx b/frontend/src/stories/cell.stories.tsx
+index 1e85bf8..06366b7 100644
+--- a/frontend/src/stories/cell.stories.tsx
++++ b/frontend/src/stories/cell.stories.tsx
+@@ -43,6 +43,7 @@ const Cell: React.FC<{
+     cellData: {
+       [cid]: {
+         id: cid,
++        blockType: "code",
+         name: "cell_1",
+         code: "import marimo as mo",
+         edited: overrides.edited ?? false,
+diff --git a/frontend/src/stories/layout/vertical/one-column.stories.tsx b/frontend/src/stories/layout/vertical/one-column.stories.tsx
+index fba331a..2792f59 100644
+--- a/frontend/src/stories/layout/vertical/one-column.stories.tsx
++++ b/frontend/src/stories/layout/vertical/one-column.stories.tsx
+@@ -26,6 +26,7 @@ const createLongReprNotebook = (
+   cellData: {
+     [cellId]: {
+       id: cellId,
++      blockType: "code",
+       name: "_",
+       code: `class LongReprA:
+     def __repr__(self):
+diff --git a/marimo/_session/notebook/serializer.py b/marimo/_session/notebook/serializer.py
+index f9d8ba4..cb47aa8 100644
+--- a/marimo/_session/notebook/serializer.py
++++ b/marimo/_session/notebook/serializer.py
+@@ -155,6 +155,16 @@ def get_notebook_serializer(
+     if not isinstance(path, Path):
+         path = Path(path)
+ 
++    # Dispatch before extension lookup so Markdown remains the authority.
++    try:
++        from mathnb_marimo import select_serializer
++    except ImportError:
++        select_serializer = None
++    if select_serializer is not None:
++        mathnb_handler = select_serializer(path, contents)
++        if mathnb_handler is not None:
++            return mathnb_handler
++
+     handler = DEFAULT_NOTEBOOK_SERIALIZERS.get(path.suffix)
+     # E.g. ./script (no suffix) with contents that are a marimo notebook.
+     if (
+diff --git a/frontend/src/components/editor/cell/__tests__/mathnb-run-cells.test.ts b/frontend/src/components/editor/cell/__tests__/mathnb-run-cells.test.ts
+new file mode 100644
+index 0000000..7ff1a9f
+--- /dev/null
++++ b/frontend/src/components/editor/cell/__tests__/mathnb-run-cells.test.ts
+@@ -0,0 +1,37 @@
++/* Copyright 2026 Marimo. All rights reserved. */
++import { describe, expect, it, vi } from "vitest";
++import { MockNotebook } from "@/__mocks__/notebook";
++import { cellId } from "@/__tests__/branded";
++import { runCells } from "../useRunCells";
++
++describe("mathnb execution boundary", () => {
++  it("never sends a text block to the kernel even when explicitly requested", async () => {
++    const text = cellId("text");
++    const code = cellId("code");
++    const notebook = MockNotebook.notebookState({
++      cellData: {
++        [text]: { blockType: "text", code: '"# hello"' },
++        [code]: { blockType: "code", code: "1 + 1" },
++      },
++    });
++    const sendRun = vi.fn().mockResolvedValue(null);
++    const prepareForRun = vi.fn();
++    await runCells({ cellIds: [text, code], notebook, sendRun, prepareForRun });
++    expect(sendRun).toHaveBeenCalledExactlyOnceWith({
++      cellIds: [code],
++      codes: ["1 + 1"],
++    });
++    expect(prepareForRun).toHaveBeenCalledExactlyOnceWith({ cellId: code });
++  });
++  it("makes no kernel request for text-only documents", async () => {
++    const text = cellId("text");
++    const notebook = MockNotebook.notebookState({
++      cellData: { [text]: { blockType: "text" } },
++    });
++    const sendRun = vi.fn().mockResolvedValue(null);
++    const prepareForRun = vi.fn();
++    await runCells({ cellIds: [text], notebook, sendRun, prepareForRun });
++    expect(sendRun).not.toHaveBeenCalled();
++    expect(prepareForRun).not.toHaveBeenCalled();
++  });
++});
+diff --git a/frontend/src/components/editor/cell/math-notebook-text-cell.tsx b/frontend/src/components/editor/cell/math-notebook-text-cell.tsx
+new file mode 100644
+index 0000000..44e6f80
+--- /dev/null
++++ b/frontend/src/components/editor/cell/math-notebook-text-cell.tsx
+@@ -0,0 +1,66 @@
++/* Copyright 2026 Marimo. All rights reserved. */
++import { useState } from "react";
++import { MarkdownRenderer } from "@/components/markdown/markdown-renderer";
++import { useCellActions, useCellData } from "@/core/cells/cells";
++import type { CellId } from "@/core/cells/ids";
++import type { AppMode } from "@/core/mode";
++import { cellDomProps } from "../common";
++
++export function decodeTextPayload(code: string): string {
++  const value: unknown = JSON.parse(code);
++  if (typeof value !== "string") {
++    throw new Error("Text block must contain a JSON string");
++  }
++  return value;
++}
++
++export function MathNotebookTextCell({
++  cellId,
++  mode,
++}: {
++  cellId: CellId;
++  mode: AppMode;
++}) {
++  const data = useCellData(cellId);
++  const { updateCellCode } = useCellActions();
++  const [editing, setEditing] = useState(false);
++  let markdown: string;
++  try {
++    markdown = decodeTextPayload(data.code);
++  } catch {
++    return (
++      <div role="alert">
++        Unable to read text block. Its original content has been preserved.
++      </div>
++    );
++  }
++  return (
++    <section
++      {...cellDomProps(cellId, data.name)}
++      data-block-type="text"
++      className="marimo-cell rounded border p-4 my-3"
++    >
++      {mode === "edit" && (
++        <button type="button" onClick={() => setEditing(!editing)}>
++          {editing ? "Preview text" : "Edit text"}
++        </button>
++      )}
++      {editing && mode === "edit" ? (
++        <textarea
++          aria-label="Markdown text"
++          className="w-full min-h-40 font-mono"
++          value={markdown}
++          onChange={(event) =>
++            updateCellCode({
++              cellId,
++              code: JSON.stringify(event.target.value),
++              formattingChange: false,
++            })
++          }
++        />
++      ) : (
++        <MarkdownRenderer content={markdown} inlineMath={true} />
++      )}
++    </section>
++  );
++}
+diff --git a/frontend/src/core/cells/__tests__/mathnb-cell-data.test.ts b/frontend/src/core/cells/__tests__/mathnb-cell-data.test.ts
+new file mode 100644
+index 0000000..88245d3
+--- /dev/null
++++ b/frontend/src/core/cells/__tests__/mathnb-cell-data.test.ts
+@@ -0,0 +1,41 @@
++/* Copyright 2026 Marimo. All rights reserved. */
++import { describe, expect, it } from "vitest";
++import { cellId } from "@/__tests__/branded";
++import { blockTypeFromName, createCell } from "../types";
++import { notebookStateFromSession } from "../session";
++
++describe("mathnb cell identity", () => {
++  it.each(["text", "ink", "diagram", "reference", "image"] as const)(
++    "decodes %s",
++    (type) => {
++      expect(blockTypeFromName(`mb_${type}_${"a".repeat(32)}`)).toBe(type);
++    },
++  );
++  it.each(["_", "mb_text_abc", `mb_${"a".repeat(32)}`])(
++    "keeps ordinary cells executable: %s",
++    (name) => {
++      expect(createCell({ id: cellId("test"), name }).blockType).toBe("code");
++    },
++  );
++  it("loads block type from notebook metadata", () => {
++    const state = notebookStateFromSession(null, {
++      version: "1",
++      metadata: { marimo_version: "0.25.2" },
++      cells: [
++        {
++          id: "test",
++          name: `mb_text_${"a".repeat(32)}`,
++          code: '"hello"',
++          code_hash: null,
++          config: {
++            disabled: true,
++            hide_code: false,
++            column: null,
++            expand_output: false,
++          },
++        },
++      ],
++    });
++    expect(state?.cellData[cellId("test")].blockType).toBe("text");
++  });
++});

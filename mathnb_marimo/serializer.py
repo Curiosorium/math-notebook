@@ -1,24 +1,9 @@
-"""A marimo ``NotebookSerializer`` for the mathnb Markdown format.
+"""Merge marimo's editable text/code transport into authoritative mathnb Markdown.
 
-marimo's file manager talks to files through a ``NotebookSerializer`` (the
-``serialize``/``deserialize``/``extract_header`` protocol), which is a
-string<->IR adapter. The mathnb serializer projects only the ``code`` blocks
-into marimo's IR — the non-code blocks (text/ink/diagram/reference/image) live
-in the authoritative ``notebook.md`` + sidecar store and are *not* representable
-in marimo's IR.
-
-That asymmetry shapes both directions:
-
-* ``deserialize`` parses the mathnb Markdown and projects the code blocks to IR
-  (the non-code blocks are simply left on disk, untouched).
-* ``serialize`` therefore cannot rebuild the document from IR alone. It re-reads
-  the authoritative file at ``notebook.filename``, applies the code edits the IR
-  carries, and re-encodes the *full* document — so non-code blocks and their
-  sidecar refs survive a marimo save unchanged.
-
-Cell identity is the stable ``mb_<block_id>`` name (see
-:mod:`mathnb_marimo.projection`); cells whose names do not encode a known block
-are appended as new code blocks rather than silently dropped.
+Only text and code blocks have browser transport cells. Asset and unknown
+blocks are recovered from disk on save, preserving sidecar references and
+metadata. Stable typed cell names carry block identity; foreign cells become
+new code blocks. Markdown remains the document authority, never a Python app.
 """
 
 from __future__ import annotations
@@ -31,7 +16,12 @@ from mathnb import Document, make_block
 from mathnb.markdown import decode as decode_markdown
 from mathnb.markdown import encode as encode_markdown
 
-from .projection import block_id_from_cell_name, to_marimo_ir
+from .projection import (
+    markdown_from_text_cell_code,
+    parse_cell_name,
+    to_marimo_ir,
+    wrap_code_fence,
+)
 
 if TYPE_CHECKING:
     from marimo._schemas.serialization import NotebookSerializationV1
@@ -64,42 +54,62 @@ class MathNotebookSerializer:
     def deserialize(
         self, content: str, filepath: Optional[str] = None
     ) -> "NotebookSerializationV1":
-        """Parse mathnb Markdown and project its code blocks to marimo IR."""
+        """Parse Markdown into code and disabled text transport cells."""
         document = decode_markdown(content)
         return to_marimo_ir(document, filename=filepath)
 
     def serialize(self, notebook: "NotebookSerializationV1") -> str:
-        """Merge the IR's code edits back into the authoritative document.
+        """Merge text/code edits and ordering into the authoritative document.
 
-        Non-code blocks are recovered by re-reading the on-disk file named by
+        Asset and unknown blocks are recovered by re-reading the on-disk file named by
         ``notebook.filename``; when that file is missing or not a mathnb
-        notebook, the document is built from the IR alone (all cells become new
-        code blocks).
+        notebook, the text/code document is rebuilt from typed IR cells.
         """
         document = self._load_authority(notebook.filename)
         by_id = {b.id: b for b in document.blocks}
 
-        edits: dict[str, str] = {}
-        new_blocks: list = []
+        projected = []
+        seen = set()
         for cell in notebook.cells:
-            block_id = block_id_from_cell_name(cell.name)
-            block = by_id.get(block_id) if block_id else None
-            if block is not None and block.type == "code":
-                edits[block_id] = cell.code
-            elif block_id:
-                # A valid id with no matching block (e.g. the authority was
-                # rebuilt from scratch): recreate the block under its encoded id
-                # so stable identity survives.
-                new_blocks.append(make_block("code", id=block_id, body=cell.code))
+            parsed = parse_cell_name(cell.name)
+            block_type, block_id = parsed if parsed else ("code", None)
+            if block_type not in ("code", "text"):
+                raise ValueError(
+                    "asset cells are not editable through the code serializer"
+                )
+            if block_id in seen:
+                raise ValueError(f"duplicate cell identity {block_id}")
+            if block_id:
+                seen.add(block_id)
+            body = (
+                markdown_from_text_cell_code(cell.code)
+                if block_type == "text"
+                else wrap_code_fence(cell.code)
+            )
+            block = by_id.get(block_id)
+            if block is not None:
+                if block.type != block_type:
+                    raise ValueError(f"cell type changed for block {block_id}")
+                block.body = body
             else:
-                # A foreign cell name: keep the code under a fresh id.
-                new_blocks.append(make_block("code", body=cell.code))
+                kwargs = {"id": block_id} if block_id else {}
+                block = make_block(block_type, body=body, **kwargs)
+            projected.append(block)
 
-        for block_id, code in edits.items():
-            by_id[block_id].body = code
-
-        for block in new_blocks:
-            document.append(block)
+        # Replace editable slots in browser order, retaining every sidecar and
+        # unknown block at its existing anchor. Missing editable cells are deletions.
+        remaining = iter(projected)
+        merged = []
+        for block in document.blocks:
+            if block.type in ("code", "text"):
+                replacement = next(remaining, None)
+                if replacement is not None:
+                    merged.append(replacement)
+            else:
+                merged.append(block)
+        merged.extend(remaining)
+        document = Document(merged)
+        document.validate()
 
         return encode_markdown(document)
 

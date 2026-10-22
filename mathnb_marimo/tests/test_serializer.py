@@ -9,6 +9,8 @@ from pathlib import Path
 from mathnb import Document, make_block
 from mathnb.markdown import encode as encode_markdown
 
+from mathnb_marimo.projection import text_cell_code, strip_code_fence
+
 from mathnb_marimo.serializer import (
     MathNotebookSerializer,
     is_mathnb_markdown,
@@ -51,19 +53,26 @@ class TestDetection(unittest.TestCase):
             root = Path(tmp)
             (root / ".mathnb").mkdir()
             (root / ".mathnb" / "project.json").write_text("{}")
-            self.assertIsInstance(select_serializer(root / "n.md"), MathNotebookSerializer)
+            self.assertIsInstance(
+                select_serializer(root / "n.md"), MathNotebookSerializer
+            )
 
 
 class TestDeserialize(unittest.TestCase):
-    def test_projects_only_code(self) -> None:
+    def test_projects_text_and_code(self) -> None:
         doc = _sample_document()
         ir = MathNotebookSerializer().deserialize(encode_markdown(doc))
-        self.assertEqual(len(ir.cells), 2)  # only the two code blocks
-        self.assertEqual([c.code for c in ir.cells], ["x = 1", "y = x + 1"])
+        self.assertEqual(len(ir.cells), 3)  # text plus two code blocks
+        self.assertEqual(
+            [c.code for c in ir.cells],
+            [text_cell_code("## 思路"), "x = 1", "y = x + 1"],
+        )
 
     def test_filename_is_propagated(self) -> None:
         doc = _sample_document()
-        ir = MathNotebookSerializer().deserialize(encode_markdown(doc), filepath="/tmp/n.md")
+        ir = MathNotebookSerializer().deserialize(
+            encode_markdown(doc), filepath="/tmp/n.md"
+        )
         self.assertEqual(ir.filename, "/tmp/n.md")
 
 
@@ -78,10 +87,12 @@ class TestSerializeRoundTrip(unittest.TestCase):
             path.write_text(encode_markdown(doc), encoding="utf-8")
 
             serializer = MathNotebookSerializer()
-            ir = serializer.deserialize(path.read_text(encoding="utf-8"), filepath=str(path))
+            ir = serializer.deserialize(
+                path.read_text(encoding="utf-8"), filepath=str(path)
+            )
 
             # Edit the second code block's text.
-            ir.cells[1].code = "y = x * 10"
+            ir.cells[2].code = "y = x * 10"
 
             result = serializer.serialize(ir)
             from mathnb.markdown import decode as decode_markdown
@@ -95,8 +106,8 @@ class TestSerializeRoundTrip(unittest.TestCase):
             self.assertEqual(decoded.blocks[2].ref, ink_block.ref)
             # Code edit applied, in place, order preserved.
             self.assertEqual(decoded.blocks[1].type, "code")
-            self.assertEqual(decoded.blocks[1].body, "x = 1")
-            self.assertEqual(decoded.blocks[3].body, "y = x * 10")
+            self.assertEqual(strip_code_fence(decoded.blocks[1].body), "x = 1")
+            self.assertEqual(strip_code_fence(decoded.blocks[3].body), "y = x * 10")
             # Stable ids survive.
             self.assertEqual([b.id for b in decoded.blocks], [b.id for b in doc.blocks])
 
@@ -107,13 +118,18 @@ class TestSerializeRoundTrip(unittest.TestCase):
             path.write_text(encode_markdown(doc), encoding="utf-8")
 
             serializer = MathNotebookSerializer()
-            ir = serializer.deserialize(path.read_text(encoding="utf-8"), filepath=str(path))
-            ir.cells[1].code = "y = x * 10"
+            ir = serializer.deserialize(
+                path.read_text(encoding="utf-8"), filepath=str(path)
+            )
+            ir.cells[2].code = "y = x * 10"
             result = serializer.serialize(ir)
 
             # Reopen the serialized text: the edit is visible to the next load.
             reopened = serializer.deserialize(result, filepath=str(path))
-            self.assertEqual([c.code for c in reopened.cells], ["x = 1", "y = x * 10"])
+            self.assertEqual(
+                [c.code for c in reopened.cells],
+                [text_cell_code("## 思路"), "x = 1", "y = x * 10"],
+            )
 
     def test_foreign_cell_is_appended_not_dropped(self) -> None:
         doc = _sample_document()
@@ -122,7 +138,9 @@ class TestSerializeRoundTrip(unittest.TestCase):
             path.write_text(encode_markdown(doc), encoding="utf-8")
 
             serializer = MathNotebookSerializer()
-            ir = serializer.deserialize(path.read_text(encoding="utf-8"), filepath=str(path))
+            ir = serializer.deserialize(
+                path.read_text(encoding="utf-8"), filepath=str(path)
+            )
             from marimo._schemas.serialization import CellDef
 
             ir.cells.append(CellDef(code="print('new')", name="user_cell", options={}))
@@ -133,7 +151,7 @@ class TestSerializeRoundTrip(unittest.TestCase):
             # 2 original code + 1 appended foreign cell = 3 code blocks.
             code_blocks = [b for b in decoded.blocks if b.type == "code"]
             self.assertEqual(len(code_blocks), 3)
-            self.assertEqual(code_blocks[-1].body, "print('new')")
+            self.assertEqual(strip_code_fence(code_blocks[-1].body), "print('new')")
 
     def test_missing_authority_builds_from_ir(self) -> None:
         # No on-disk file: serialize must not crash and should emit code blocks.

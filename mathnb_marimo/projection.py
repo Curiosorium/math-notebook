@@ -5,8 +5,8 @@ blocks of six types (``text`` / ``code`` / ``ink`` / ``diagram`` / ``reference``
 / ``image``), each carrying a stable 32-hex ``id``. marimo only understands
 executable cells, so execution is driven by a *projection*: the document's
 ``code`` blocks are mapped one-to-one onto a marimo ``NotebookSerializationV1``
-(a list of ``CellDef``), while the non-code blocks stay in the sidecar store and
-are never handed to marimo.
+(a list of ``CellDef``). Text has a disabled, JSON-string transport cell for
+the browser; execution uses only the code projection. Assets stay on disk.
 
 Stability is the point. marimo's serialization IR does not carry a stable cell
 id through a Markdown round-trip; the only persistent per-cell identity is the
@@ -22,6 +22,8 @@ import marimo lazily so this module's mapping layer stays testable in isolation.
 
 from __future__ import annotations
 
+import json
+import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Optional
 
@@ -37,28 +39,57 @@ if TYPE_CHECKING:
 CELL_NAME_PREFIX = "mb_"
 
 
-def cell_name_for(block_id: str) -> str:
-    """Return the stable marimo cell name for a mathnb block id.
-
-    The mapping is deliberately a pure string transform (prefix + id) so it is
-    trivially reversible and does not require a lookup table.
-    """
+def cell_name_for(block_id: str, block_type: str = "code") -> str:
     if not is_valid_id(block_id):
         raise ValueError(f"invalid block id {block_id!r}")
-    return f"{CELL_NAME_PREFIX}{block_id}"
+    if block_type not in ("code", "text", "ink", "diagram", "reference", "image"):
+        raise ValueError(f"invalid block type {block_type!r}")
+    prefix = "mb_" if block_type == "code" else f"mb_{block_type}_"
+    return prefix + block_id
+
+
+def parse_cell_name(name: str) -> Optional[tuple[str, str]]:
+    if not isinstance(name, str):
+        return None
+    match = re.fullmatch(
+        r"mb_(?:(text|ink|diagram|reference|image)_)?([0-9a-f]{32})", name
+    )
+    return (match[1] or "code", match[2]) if match else None
 
 
 def block_id_from_cell_name(cell_name: str) -> Optional[str]:
-    """Return the mathnb block id encoded in ``cell_name``, or ``None``.
+    parsed = parse_cell_name(cell_name)
+    return parsed[1] if parsed and parsed[0] == "code" else None
 
-    ``None`` means the cell name was not produced by this adapter (e.g. a
-    hand-authored marimo cell). Callers must treat such cells as unmapped rather
-    than guessing.
-    """
-    if not isinstance(cell_name, str) or not cell_name.startswith(CELL_NAME_PREFIX):
-        return None
-    block_id = cell_name[len(CELL_NAME_PREFIX) :]
-    return block_id if is_valid_id(block_id) else None
+
+def strip_code_fence(body: str) -> str:
+    lines = body.splitlines()
+    if len(lines) >= 2:
+        opening = re.fullmatch(r"(`{3,}|~{3,})(?:python|py)?[ \t]*", lines[0])
+        if opening and re.fullmatch(
+            re.escape(opening[1][0]) + "{" + str(len(opening[1])) + ",}[ \t]*",
+            lines[-1],
+        ):
+            return "\n".join(lines[1:-1])
+    return body
+
+
+def wrap_code_fence(code: str) -> str:
+    runs = [len(m[0]) for m in re.finditer(r"`+", code)]
+    fence = "`" * max(3, max(runs, default=0) + 1)
+    return f"{fence}python\n{code}\n{fence}"
+
+
+def text_cell_code(markdown: str) -> str:
+    # A parseable transport value only; never an executable Markdown program.
+    return json.dumps(markdown, ensure_ascii=False)
+
+
+def markdown_from_text_cell_code(code: str) -> str:
+    value = json.loads(code)
+    if not isinstance(value, str):
+        raise ValueError("text cell payload must be a JSON string")
+    return value
 
 
 @dataclass(frozen=True)
@@ -67,7 +98,7 @@ class ProjectionEntry:
 
     block_id: str
     cell_name: str
-    cell_index: int  # position among code blocks (== index into the IR cells)
+    cell_index: int  # position in the code-only execution projection
     document_index: int  # position in the full document, for error location
 
 
@@ -125,8 +156,8 @@ def to_marimo_ir(
 ) -> "NotebookSerializationV1":
     """Build marimo's code-cell IR from the mathnb document.
 
-    Only ``code`` blocks are projected; every other block type is the
-    responsibility of the sidecar store and is absent from the IR. Cell ``name``
+    Code and disabled text transport cells are projected. Asset-backed blocks
+    remain in the sidecar store. Cell ``name``
     carries the block id so results/edits can be routed back (see
     :func:`code_sources_from_ir`).
     """
@@ -136,15 +167,17 @@ def to_marimo_ir(
         NotebookSerializationV1,
     )
 
-    projection = project_document(document)
     cells: list[CellDef] = []
-    for entry in projection.entries:
-        block = document.by_id(entry.block_id)
+    for block in document.blocks:
+        if block.type not in ("code", "text"):
+            continue
         cells.append(
             CellDef(
-                code=block.body,
-                name=entry.cell_name,
-                options={},
+                code=strip_code_fence(block.body)
+                if block.type == "code"
+                else text_cell_code(block.body),
+                name=cell_name_for(block.id, block.type),
+                options={} if block.type == "code" else {"disabled": True},
             )
         )
     return NotebookSerializationV1(
@@ -174,7 +207,9 @@ def code_sources_from_ir(
     return result
 
 
-def apply_code_sources(document: Document, code_by_block_id: dict[str, str]) -> Document:
+def apply_code_sources(
+    document: Document, code_by_block_id: dict[str, str]
+) -> Document:
     """Write edited code back into ``document``'s code blocks, in place.
 
     Only code blocks are touched; a key that is missing from the document or
@@ -185,5 +220,5 @@ def apply_code_sources(document: Document, code_by_block_id: dict[str, str]) -> 
         block = document.by_id(block_id)
         if block.type != "code":
             raise KeyError(f"block {block_id!r} is not a code block")
-        block.body = code
+        block.body = wrap_code_fence(code)
     return document

@@ -1,73 +1,105 @@
-# math-notebook
+# Math Notebook
 
-基于 [marimo](https://github.com/marimo-team/marimo) 的个人数学笔记本工作台：在同一份文档里平等容纳 Markdown/LaTeX 正文、iPad 手写推导、可编辑图形、可执行代码，以及可回到原处的教材引用。
+一个以 **Markdown 文档和原始资产**为本体的个人数学笔记本工作台。正文与 LaTeX、
+手写、可编辑图形、Python 计算、PDF/EPUB 教材引用可放在同一份文档中。
+Python 只是按需计算引擎：关闭计算后仍能编辑和保存正文、笔迹、图形与引用。
 
-> **当前状态**：P0 的数据层（`mathnb`）与后端投影/执行适配器（`mathnb_marimo`）已实现并通过测试；marimo 前端接线是下一步。本 README 只描述已落地、可验证的内容，未完成部分见 [docs/STATUS.md](docs/STATUS.md)。
+当前提供两个入口：
 
-## 目录结构
+- **文档工作台（建议使用）**：`mathnb_web/` + `web/`，存储与计算解耦，按需使用 marimo 执行代码。
+- **marimo fork（保留开发基线）**：`upstream/` + 已入库补丁，展示/编辑正文与代码；原有 marimo 会话保存约束仍在。
 
-```
-math-notebook/
-  mathnb/               # 核心文档模型 + sidecar 存储（纯标准库，零第三方依赖）
-    mathnb/             # 源码包
-    tests/              # unittest 测试套件（34 项）
-    samples/            # 样本 A / B 及生成脚本
-  mathnb_marimo/        # 后端适配器：mathnb 文档 → marimo 代码投影 + 真实执行 + 序列化
-    tests/              # unittest 测试套件（27 项）
-  upstream/             # marimo 官方源码（本地开发基线，git 忽略）
-  docs/                 # ARCHITECTURE / STATUS / ADR
-```
+本项目仍在开发。已实现和已验证的能力见 [docs/STATUS.md](docs/STATUS.md)；
+GitHub 库选择及许可见 [docs/LIBRARIES.md](docs/LIBRARIES.md)。
 
-## 已实现的能力（P0 数据层 + 后端执行）
+## 已实现
 
-- **块模型**：`text / code / ink / diagram / reference / image` 六类块，稳定 ID 与显示顺序分离，未知块类型保留原样不丢弃。
-- **语义标注**：定义 / 定理 / 引理 / 例子 / 证明作为 `text` 块的 `kind` 标注实现，不复刻编辑器。
-- **原生手写数据模型**：结构化笔迹（指针坐标、时间、压感，无压感用明确回退值），稳定文档坐标，SVG 仅作预览；支持整笔增删、套索命中、包围盒。
-- **可编辑图形模型**：点、自由曲线、线/箭头、公式标签，保存对象与关系并生成 SVG 预览。
-- **sidecar 存储**：`notebook.md` 为正文权威 + 内容寻址 sidecar 资产 + `.mathnb/project.json`；临时文件 + fsync + 原子替换；revision/内容摘要冲突检测；版本快照；孤儿资产恢复；路径穿越防护。
-- **Markdown 往返编解码**：不可见 HTML 注释标记，已知块无损往返（`decode(encode(doc)) == doc`），未知块逐行保留。
-- **代码投影 + 真实执行**：`mathnb_marimo` 把 `code` 块投影到 marimo 的 `NotebookSerializationV1`（稳定 cell 名 `mb_<block_id>`），经 `AppScriptRunner` 真实执行并按 block 回写输出、归因异常（样本 A 实得 `233168`）。
-- **marimo 序列化边界**：`MathNotebookSerializer` 实现 marimo 的 `NotebookSerializer` 协议，解析 mathnb md 投影代码块，保存时重读磁盘权威、只合并代码编辑、非代码块与 sidecar `ref=` 原样保留。
+- 六类稳定 ID 块：正文、代码、手写、图形、教材引用、图片；新增、删除和重排。
+- Markdown/GFM 和本地 KaTeX 公式；正文不是 `mo.md(...)` 或 Python 程序。
+- Pointer Events 手写、压感/无压感回退、整笔擦除、套索与选中删除；原始点/时间/压感存 JSON。
+- 图形的点、线、箭头（可绑定节点并跟随移动）、自由曲线、文字及 LaTeX 标签；选择、移动和删除对象。
+- PDF.js 页码/文字选择、epub.js 章节/CFI 阅读位置、引用摘录；仅处理用户主动选择的文件。
+- 图片导入；完整项目 ZIP 备份，离线 HTML 导出，浏览器打印/PDF。
+- 不依赖内核的保存、内容寻址资产、原子替换、revision + 正文摘要冲突检查、版本快照/恢复。
+- 多客户端定时同步与基于历史快照的三方合并：独立块、独立笔迹和不重叠正文修改可合并；重叠修改保留草稿并提示冲突。**不是 CRDT 协议。**
+- 点击运行时启动一次 marimo worker；结果按块归因，执行结束退出，超时终止；同一项目只接受一个计算。
+- 本地优先、无 AI 密钥也可使用；不自动发布公网或扫描私人文件。
 
-## 安装与运行（核心包）
+## 快速开始
 
-需要 Python ≥ 3.10（标准库即可，无第三方依赖）。在 `mathnb/` 目录下：
-
-```bash
-cd mathnb
-python3 -m unittest discover -s tests -t .     # 运行测试（34 项）
-python3 samples/make_samples.py                 # 生成并校验样本 A/B
-```
-
-## 安装与运行（后端适配器 `mathnb_marimo`）
-
-适配器依赖 marimo 运行时。先在仓库根目录建 venv 并安装 marimo，再运行适配器测试（同时可见 `mathnb` 核心包）：
+需要 Python >=3.10（建议 3.12）、Node >=22.12（建议 24）和 npm。
+Linux/macOS 可直接运行；Windows 可通过 Docker/WSL 使用。
 
 ```bash
 cd math-notebook
-python3 -m venv .venv-marimo && .venv-marimo/bin/pip install marimo
-PYTHONPATH=mathnb:. .venv-marimo/bin/python -m unittest discover -s mathnb_marimo/tests -v
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-workbench.txt
+bash scripts/build_workbench.sh
+
+# 用独立样本副本开始，不改写仓库里的样本
+mkdir -p /tmp/math-notebook-demo
+cp -R mathnb/samples/sample_b /tmp/math-notebook-demo/my-notebook
+MATHNB_PYTHON="$PWD/.venv/bin/python" bash scripts/start_workbench.sh /tmp/math-notebook-demo/my-notebook
 ```
 
-## 验证
+默认监听回环地址的 **2730 端口**。在本地浏览器打开该端口即可；云 onboarding 界面不提供 loopback 预览链接。
+在当前 Codex 云机器中，脚本会复用 `/workspace/.venvs/math-notebook/bin/python`。
+目录内没有文档时会初始化空项目；数据保存在你指定的项目目录中。
+
+只做笔记、不使用计算时，不必安装 marimo 或 SymPy：
 
 ```bash
-cd mathnb && python3 -m unittest discover -s tests -t . -v   # 核心 34 项
-# 适配器 27 项（含真实代码执行 + 序列化闭环）：
-cd .. && PYTHONPATH=mathnb:. .venv-marimo/bin/python -m unittest discover -s mathnb_marimo/tests -v
+MATHNB_PYTHON=python3 bash scripts/start_workbench.sh /tmp/math-notebook-demo/my-notebook --no-compute
 ```
 
-覆盖：ID 稳定性、块增删移动重排、笔迹/图形序列化往返、Markdown 往返、保存—关闭—重开（P0 门槛）、保存冲突拒绝无提示覆盖、原子写、孤儿资产恢复、路径穿越防护，以及代码投影的稳定映射、真实执行（跨 cell 数据流）、异常归因。
+按“保存文档”或 Ctrl/Cmd+S 写入磁盘；“运行 Python”仅在点击时执行代码。
+PDF 页码、EPUB 位置、引用摘录也需要保存。关闭前未保存的内容会缓存为浏览器本机草稿；
+这不是跨设备备份。发生冲突时先下载当前草稿，再载入最新版本并人工合并。
 
-## 样本
+## 两个案例 demo
 
-- `mathnb/samples/sample_a/` — 计算型：3 或 5 的倍数之和（Markdown 思路 + LaTeX + 可编辑手写草稿 + Python 代码）。
-- `mathnb/samples/sample_b/` — 代数拓扑：带方向填充三角形（文字 + 顶点/边/箭头图 + 手写区 + SymPy 精确矩阵 + PDF 页引用，PDF 为合成占位页，不含私人数据）。
+启动上面的工作台服务后访问 `/demo/euler.html` 和 `/demo/geometry.html`：
 
-## 备份与恢复
+- **Project Euler 第 1 题**：编辑 Python、真实 marimo 运行、边界测试与容斥交叉验证；可载入有缺陷实现观察反例。
+- **几何拓扑手写证明**：原图入口、依据图片整理的可编辑转写、针对原稿的证明缺口审阅与完整论证；未接入自动 OCR 或通用 AI 批改。原图目前缺少可读取附件，页面明确提示并支持本地选图。
 
-数据全部在项目目录内：正文 `notebook.md`、原稿 `assets/`、元数据与快照 `.mathnb/`。备份整个项目目录即可；`.mathnb/snapshots/` 保存每次保存的正文权威副本。
+详见 [demo/README.md](demo/README.md)。全部开发进展、验证记录与未完成项集中在 [docs/PROGRESS.md](docs/PROGRESS.md)。
 
----
+## 文件格式与备份
 
-更多细节：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/STATUS.md](docs/STATUS.md) · [docs/adr/](docs/adr/)
+```
+my-notebook/
+  notebook.md            # 正文、代码、块顺序与稳定 ID 的权威
+  assets/                # 内容寻址的原始笔迹、图形、图片与用户导入的教材
+  .mathnb/project.json   # 元数据、设置、修订、附件登记
+  .mathnb/snapshots/     # 历史正文和元数据快照
+```
+
+备份整个目录或使用“下载项目备份”。恢复时解压到一个新目录，再指向该目录启动。
+HTML/PDF 是阅读导出，不应代替可编辑项目备份。
+不要同时用旧 marimo fork 和新工作台编辑同一项目；它们的写入协议尚未统一。
+
+## 验证与开发
+
+```bash
+# 核心（零第三方依赖）
+(cd mathnb && python3 -m unittest discover -s tests -t .)
+
+# 文档服务、真实 HTTP、冲突检查和按需执行
+PYTHONPATH=mathnb:. .venv/bin/python -m unittest discover -s mathnb_web/tests -v
+
+# marimo 适配器；fork 分发测试需先按 FRONTEND.md 准备 upstream
+PYTHONPATH=upstream:mathnb:. .venv/bin/python -m unittest discover -s mathnb_marimo/tests -v
+
+# 新工作台前端
+(cd web && npm ci --ignore-scripts && npm test && npm run build)
+```
+
+浏览器验收、Docker、部署边界见 [docs/WORKBENCH.md](docs/WORKBENCH.md)。
+marimo fork 的重建与旧入口见 [docs/FRONTEND.md](docs/FRONTEND.md)。
+
+## 当前限制
+
+尚无自动 CRDT 合并、独立离线同步协议、协同光标或 AI 辅助；未验证真实 iPad 硬件与 Apple Silicon 容器运行。
+代码是用户主动执行的本地 Python，运行在服务器用户权限下，不是面向不可信访客的代码沙箱。
+默认仅回环监听。Docker 的非回环容器监听必须配置服务端 `MATHNB_ACCESS_TOKEN`，且 Compose 默认只映射到本机回环端口。

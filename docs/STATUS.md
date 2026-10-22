@@ -1,52 +1,39 @@
-# 实施状态（按 P0–P3）
+# 当前实现状态
 
-> 只记录真实状态。✅ 已实现并验证 · 🧪 已实现待验证 · ⏳ 待实现
+更新：2026-10-22。以实际源码和验收结果为准，不把规划写成已完成。
 
-## P0：混合文档与可靠保存
-
-| 项 | 状态 | 说明 / 验证 |
+| 范围 | 当前实现 | 边界 |
 | --- | --- | --- |
-| 空白文档 | ✅ | `ProjectStore.init()` 创建空项目，`load()` 容忍缺失 notebook |
-| 文字与公式（Markdown + LaTeX 正文） | ✅ | text 块，行内 `$...$` / 独立 `$$...$$` 由渲染层处理 |
-| 代码块真实执行 | ✅（后端） | `mathnb_marimo/execution.py` 经 marimo runner 真实执行；样本 A `sum(…)` 得 `233168`，含跨 cell 数据流与异常归因。浏览器端展示待做 |
-| 可编辑手写区域 | 🧪 | 数据模型 + 序列化 + SVG 预览 + 套索已实现并测试；浏览器编辑器待做 |
-| 块插入/移动 | ✅ | `insert/move/remove/reorder`，ID 稳定 |
-| 统一保存读取 | ✅ | `Notebook.save/load` 往返，`test_roundtrip` 验证 |
-| 导出备份 | 🧪 | 版本快照已实现；Markdown/HTML/PDF 导出待做 |
-| 运行命令 + 最小样本 | ✅ 核心 / ⏳ marimo | `make_samples.py` 生成样本 A/B；marimo 启动命令待基线确认 |
-| **P0 门槛**：混合笔记保存关闭重开，顺序/文字/代码/原始笔迹都在 | 🧪（数据层✅ / 执行✅ / 前端⏳） | `test_roundtrip` + 投影/执行测试均过；浏览器端「保存→关闭→重开」验证待前端接线 |
+| 核心文档/存储 | 六类块、稳定 ID、Markdown 往返、未知块保留、原子保存、修订/摘要冲突、快照、原始资产 | 核心为纯 Python 标准库 |
+| marimo 适配 | 代码围栏转换、代码投影、真实反应式执行、异常归因、正文惰性传输 | fork 修改已保存为可重放补丁 |
+| 文档工作台 | 六类块展示/新增/删除/重排，Markdown/LaTeX，设置，稳定块链接 | 独立文档 API，保留 marimo 作为计算引擎 |
+| 无内核编辑/保存 | 新入口支持关闭计算后完整保存和重开 | 原 marimo fork 入口不具备这一保证 |
+| 手写 | 原始点/时间/压感、预览、颜色、整笔擦除、套索/删除、保存重开 | 真机 iPad/Apple Pencil 尚未验收 |
+| 图形 | 点、线、箭头、自由曲线、文字/LaTeX 标签、节点绑定、移动跟随、标签编辑和删除 | 自动布局和约束求解尚未做 |
+| 教材/图片 | PDF 页码与文字选择、EPUB 章节与 CFI、摘录、图片导入 | 只读取用户主动导入的文件；本轮只用合成教材测试 |
+| 导出/备份 | 完整项目 ZIP、离线 HTML、浏览器打印/PDF、版本恢复 | 阅读导出与可编辑项目备份区分 |
+| 多客户端 | 定时同步、三方合并、重连后合并、重叠冲突保护、本机草稿、单一计算 | 不是 CRDT 实时合并；离线增量同步待做 |
+| Docker | 构建配置、非 root、持久卷、访问口令、默认回环端口映射 | 具体实测记录见 WORKBENCH.md；不声称 ARM 硬件已测试 |
+| 可选 AI | 尚未实现 | 无 AI 密钥也不影响现有笔记与计算功能 |
 
-## P1：图形、引用与定制
+## 已完成的验证
 
-| 项 | 状态 | 说明 |
-| --- | --- | --- |
-| 基础图形对象 | ✅（模型） | 点/线/箭头/标签 + SVG，可编辑数据保存；浏览器编辑器待做 |
-| PDF/EPUB 并排阅读 + 可跳转引用 | ⏳ | reference 块与书资产登记已就绪；PDF.js/epub.js 阅读器待做 |
-| 文档内部引用 | ⏳ | 依赖稳定 ID，机制待做 |
-| 版本恢复 | ✅（快照）/ 🧪（UI） | `snapshot()` |
-| Markdown+附件 / HTML / PDF 导出 | ⏳ | |
-| 界面设置 | ⏳ | project.json 已有 settings 字段 |
+- 核心套件 37 项（含坐标回归与箭头绑定测试），适配器 38 项。
+- 文档服务器测试覆盖真实 HTTP、无计算保存、笔迹/图形重开、冲突/外部修改、未知块、越界资产、上传、快照/恢复、认证和单一计算/超时。
+- 新工作台 TypeScript 检查和生产构建、8 项前端测试；文档服务 21 项测试。
+- 真实 Chromium 验证无计算下的正文/KaTeX、手写、图形、PDF、EPUB 引用保存重开；按需 marimo 计算实际得到 233168，异常按块归因。
+- 第三方生产许可随构建保留；新工作台锁文件的 npm audit 当前为 0 项已知漏洞。
 
-## P2：双设备与部署
+## 案例演示
 
-| 项 | 状态 |
-| --- | --- |
-| 双端协同 / 断线重连 / 重启恢复 / 单一受控执行 | ⏳ |
-| Apple Silicon Docker 镜像 / Compose / 数据持久化 | ⏳ |
+新增两份 HTML：Euler 真实 Python 编辑/运行/验证；几何拓扑原稿转写与针对性证明审阅。
+尚无自动 OCR；图片附件尚未入库；详见 [进展汇总](PROGRESS.md) 和 [demo 说明](../demo/README.md)。
 
-## P3：可选 AI
+## 接下来
 
-| 项 | 状态 |
-| --- | --- |
-| 选区解释 / 手写转写 / 上下文预览 / 审阅后插入 | ⏳ |
-| 无密钥完整可用 P0–P2 | 待 P0–P2 完成后验证 |
+1. 完成真实 iPad/Pencil、双设备和 Apple Silicon 验收；修复硬件路径差异。
+2. 在单一文档 API 上设计 Loro/CRDT 事务、离线增量同步与冲突合并；不引入第二套权威格式。
+3. 深化交换图关系/约束编辑、内部引用插入和可访问性。
+4. 按用户需要增加后端可选 AI，保留无密钥完整工作流。
 
-## 下一步（按依赖顺序）
-
-1. ~~完成 marimo 基线~~ ✅：0.25.2 运行于 `.venv-marimo`（见 [BASELINE.md](BASELINE.md)）。
-2. ~~源码勘察（`rg` 定位第 6 节入口）~~ ✅：源码 tarball 已解包至 `upstream/`；`_schemas/serialization.py`、`_ast/load.py`、`_runtime/app/script_runner.py`、`_convert/markdown/`、前端 `core/cells/` 已定位。
-3. ~~后端投影 + 执行接线~~ ✅：`mathnb_marimo/`（`projection.py` + `execution.py` + `serializer.py`），61 测试通过（见 [ADR-003](adr/ADR-003-code-projection-adapter.md)）。
-4. ~~后端序列化接线~~ ✅：`MathNotebookSerializer` + 分发谓词已实现并测试；fork 的 `get_notebook_serializer` 补丁点已文档化（见 [ARCHITECTURE.md](ARCHITECTURE.md) §7）。
-5. 前端：文字/代码/笔迹/图形编辑器与块插入移动（fork `upstream/frontend`）。
-6. 代码执行打通到浏览器，补 P0 门槛的浏览器端「保存→关闭→重开」验证。
-7. 继续 P1（图形编辑器、PDF 阅读与引用、导出）。
+详见 [WORKBENCH.md](WORKBENCH.md)、[LIBRARIES.md](LIBRARIES.md) 与旧 fork 的 [FRONTEND.md](FRONTEND.md)。

@@ -158,13 +158,16 @@ class InkDocument:
         def tx(v: float) -> float:
             return (v - x0) * scale if bounds is not None else 0.0
 
+        def ty(v: float) -> float:
+            return (v - y0) * scale if bounds is not None else 0.0
+
         parts: list[str] = [
             f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w:.2f} {h:.2f}" width="{w:.2f}" height="{h:.2f}">',
         ]
         for s in self.strokes:
             if not s.points:
                 continue
-            d = "M " + " L ".join(f"{tx(p.x):.2f},{tx(p.y):.2f}" for p in s.points)
+            d = "M " + " L ".join(f"{tx(p.x):.2f},{ty(p.y):.2f}" for p in s.points)
             parts.append(
                 f'<path d="{d}" fill="none" stroke="{escape_xml(s.color)}" '
                 f'stroke-width="{s.width:.2f}" stroke-linecap="round" stroke-linejoin="round"/>'

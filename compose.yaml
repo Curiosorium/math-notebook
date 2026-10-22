@@ -1,0 +1,12 @@
+services:
+  notebook:
+    build: .
+    ports:
+      - "127.0.0.1:2730:2730"
+    volumes:
+      - mathnb-data:/data
+    environment:
+      MATHNB_ACCESS_TOKEN: ${MATHNB_ACCESS_TOKEN:?Set a local access password in your shell}
+    restart: unless-stopped
+volumes:
+  mathnb-data:

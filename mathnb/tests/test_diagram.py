@@ -21,6 +21,26 @@ class TestDiagram(unittest.TestCase):
         self.assertIn("<line", svg)
         self.assertIn("marker", svg)
 
+    def test_bound_arrow_moves_and_survives_anchor_removal(self):
+        point = make_point(10, 20)
+        arrow = make_arrow(0, 0, 100, 100, source=point.id)
+        diagram = Diagram("c" * 32, [point, arrow])
+        restored = Diagram.from_json(diagram.to_json())
+        restored.objects[0].geo["x"] = 42
+        self.assertIn('x1="42" y1="20"', restored.to_svg())
+        restored.remove(point.id)
+        self.assertNotIn("source", restored.objects[0].geo)
+        self.assertEqual(restored.objects[0].geo["x1"], 42)
+        self.assertEqual(Diagram.from_json(restored.to_json()).to_dict(), restored.to_dict())
+
+    def test_dangling_or_edge_bindings_are_rejected(self):
+        arrow = make_arrow(0, 0, 100, 100, source="missing")
+        with self.assertRaisesRegex(ValueError, "point or label"):
+            Diagram.from_dict(Diagram("c" * 32, [arrow]).to_dict())
+        arrow.geo["source"] = arrow.id
+        with self.assertRaises(ValueError):
+            Diagram.from_dict(Diagram("c" * 32, [arrow]).to_dict())
+
     def test_label_escapes_text(self):
         d = Diagram(id="c" * 32)
         from mathnb.diagram import DiagramObject

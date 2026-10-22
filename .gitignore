@@ -14,3 +14,9 @@ gh.zip
 gh_*/
 # Upstream marimo source checkout (reference for the fork; not vendored)
 upstream/
+
+# Workbench frontend dependencies and generated bundles
+web/node_modules/
+web/dist/
+web/test-results/
+.local/

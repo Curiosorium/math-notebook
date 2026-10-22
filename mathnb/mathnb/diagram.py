@@ -49,9 +49,31 @@ class Diagram:
     def add(self, obj: DiagramObject) -> None:
         self.objects.append(obj)
 
+    def resolved(self, obj: DiagramObject) -> DiagramObject:
+        geo = dict(obj.geo)
+        if obj.type in ("line", "arrow"):
+            for key, x, y in (("source", "x1", "y1"), ("target", "x2", "y2")):
+                anchor = next((o for o in self.objects if o.id == geo.get(key)), None)
+                if anchor is not None and anchor.type in ("point", "label"):
+                    geo[x], geo[y] = anchor.geo["x"], anchor.geo["y"]
+        return DiagramObject(obj.type, obj.id, **geo)
+
+    def validate_bindings(self) -> None:
+        anchors = {o.id for o in self.objects if o.type in ("point", "label")}
+        for obj in self.objects:
+            for key in ("source", "target"):
+                if key in obj.geo and (obj.type not in ("line", "arrow") or not isinstance(obj.geo[key], str) or obj.geo[key] not in anchors):
+                    raise ValueError("diagram endpoint must reference a point or label")
+
     def remove(self, obj_id: str) -> Optional[DiagramObject]:
         for i, o in enumerate(self.objects):
             if o.id == obj_id:
+                for edge in self.objects:
+                    if any(edge.geo.get(key) == obj_id for key in ("source", "target")):
+                        edge.geo = self.resolved(edge).geo
+                        for key in ("source", "target"):
+                            if edge.geo.get(key) == obj_id:
+                                del edge.geo[key]
                 return self.objects.pop(i)
         return None
 
@@ -69,10 +91,12 @@ class Diagram:
             raise ValueError(f"not a diagram: {d.get('schema')!r}")
         if d.get("version") != VERSION:
             raise ValueError(f"unsupported diagram version: {d.get('version')!r}")
-        return cls(
+        result = cls(
             id=d["id"],
             objects=[DiagramObject.from_dict(o) for o in d.get("objects", [])],
         )
+        result.validate_bindings()
+        return result
 
     def to_json(self) -> str:
         return json_dumps_stable(self.to_dict())
@@ -91,7 +115,7 @@ class Diagram:
             '<path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke"/></marker></defs>'
         )
         for o in self.objects:
-            parts.append(_render_object(o))
+            parts.append(_render_object(self.resolved(o)))
         parts.append("</svg>")
         return "".join(parts)
 

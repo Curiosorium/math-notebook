@@ -1,0 +1,12 @@
+.git
+upstream
+.venv
+.venv-marimo
+.local
+web/node_modules
+web/dist
+**/__pycache__
+**/*.pyc
+**/assets/books
+mathnb/samples
+attachments

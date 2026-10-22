@@ -8,6 +8,8 @@ from mathnb import Document, make_block
 
 from mathnb_marimo.projection import (
     apply_code_sources,
+    text_cell_code,
+    strip_code_fence,
     block_id_from_cell_name,
     cell_name_for,
     code_sources_from_ir,
@@ -82,7 +84,8 @@ class TestProjectDocument(unittest.TestCase):
         self.assertIsNotNone(entry)
         self.assertEqual(entry.cell_index, 1)  # type: ignore[union-attr]
         self.assertEqual(
-            projection.entry_for_cell_name(entry.cell_name), entry  # type: ignore[union-attr]
+            projection.entry_for_cell_name(entry.cell_name),
+            entry,  # type: ignore[union-attr]
         )
 
 
@@ -90,11 +93,22 @@ class TestMarimoIR(unittest.TestCase):
     def test_to_ir_projects_code_with_stable_names(self) -> None:
         doc = _make_document()
         ir = to_marimo_ir(doc)
-        self.assertEqual(len(ir.cells), 3)
+        self.assertEqual(len(ir.cells), 5)
         # Cell bodies and names follow document order.
-        self.assertEqual([c.code for c in ir.cells], ["x = 1", "y = x + 1", "z = y * 2"])
+        self.assertEqual(
+            [c.code for c in ir.cells],
+            [
+                text_cell_code("## intro"),
+                "x = 1",
+                "y = x + 1",
+                text_cell_code("a lemma"),
+                "z = y * 2",
+            ],
+        )
         for block, cell in zip(
-            [doc.blocks[1], doc.blocks[3], doc.blocks[6]], ir.cells, strict=True
+            [doc.blocks[1], doc.blocks[3], doc.blocks[6]],
+            [c for c in ir.cells if not c.options.get("disabled")],
+            strict=True,
         ):
             self.assertEqual(cell.name, cell_name_for(block.id))
 
@@ -130,7 +144,7 @@ class TestApplyCodeSources(unittest.TestCase):
         doc = _make_document()
         block_id = doc.blocks[1].id
         apply_code_sources(doc, {block_id: "x = 99"})
-        self.assertEqual(doc.by_id(block_id).body, "x = 99")
+        self.assertEqual(strip_code_fence(doc.by_id(block_id).body), "x = 99")
 
     def test_rejects_non_code_block(self) -> None:
         doc = _make_document()
