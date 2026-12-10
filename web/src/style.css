@@ -617,3 +617,31 @@ body { background: var(--paper); color: var(--ink); }
 .parsed-section small,.source-path { color:#9aa39a; font-size:9px; }
 .source-path { margin:12px 0 0; overflow-wrap:anywhere; }
 @media(max-width:680px) { .syllabus-import-heading { flex-direction:column; } .source-stamp { align-self:flex-start; } .syllabus-preview-meta { align-items:flex-start; flex-direction:column; } }
+
+/* Daily Classroom */
+.classroom-page { max-width:1450px; margin:0 auto; padding:30px 36px 48px; }
+.classroom-layout { display:grid; grid-template-columns:270px minmax(0,1fr); gap:17px; align-items:start; }
+.classroom-course-select { padding:16px 13px; border:1px solid #e5e7df; border-radius:10px; background:#f1f2eb; }
+.classroom-course-select > label { display:flex; flex-direction:column; gap:7px; color:#5e6e61; font-size:11px; font-weight:600; }
+.classroom-course-select select { width:100%; padding:10px; border:1px solid #e1e6dc; border-radius:6px; background:#fffefa; color:#405547; font:inherit; font-size:11px; }
+.classroom-day-list { margin-top:20px; }
+.classroom-day-item { display:flex; align-items:center; gap:10px; width:100%; padding:9px 7px; border:1px solid transparent; border-radius:7px; background:transparent; text-align:left; color:#405547; }
+.classroom-day-item:hover { background:#e9ede5; }
+.classroom-day-item.selected { border-color:#dce5d9; background:#fffefa; }
+.classroom-day-item > span:last-child { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.classroom-day-item strong { overflow:hidden; color:#405547; font:600 11px Georgia,"Noto Serif SC",serif; text-overflow:ellipsis; white-space:nowrap; }
+.classroom-day-item small { color:#929b92; font-size:9px; }
+.classroom-content { min-width:0; padding:26px 29px; border:1px solid #e5e7df; border-radius:10px; background:#fffefa; }
+.classroom-title-row { display:flex; justify-content:space-between; align-items:flex-start; gap:15px; padding-bottom:19px; border-bottom:1px solid #edf0e9; }
+.classroom-title-row h2 { margin:6px 0 0; color:#354b3d; font:400 27px Georgia,"Noto Serif SC",serif; }
+.classroom-section { padding:19px 0; border-bottom:1px solid #edf0e9; }
+.classroom-section-label { color:#9aa69a; font-size:8px; font-weight:700; letter-spacing:.15em; }
+.classroom-section h3 { margin:6px 0 9px; color:#425848; font:400 18px Georgia,"Noto Serif SC",serif; }
+.classroom-section p,.assignment-copy { margin:0; color:#68776b; font-size:12px; line-height:1.9; white-space:pre-wrap; }
+.classroom-section > .quiet-button { margin-top:12px; }
+.classroom-notes { border-bottom:0; }
+.classroom-notes textarea { width:100%; padding:12px; border:1px solid #e2e6dd; border-radius:7px; background:#fff; color:#34483a; font:12px/1.8 inherit; resize:vertical; }
+.classroom-notes textarea:focus { outline:none; border-color:#91ad93; box-shadow:0 0 0 3px #eaf0e9; }
+.classroom-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:9px; margin-top:12px; }
+@media(max-width:950px) { .classroom-page { padding:22px 18px 35px; } .classroom-layout { grid-template-columns:225px minmax(0,1fr); } .classroom-content { padding:21px; } }
+@media(max-width:680px) { .classroom-page { padding:18px 12px 30px; } .classroom-layout { grid-template-columns:1fr; } .classroom-course-select { padding:13px; } .classroom-day-list { max-height:230px; overflow:auto; } .classroom-content { padding:17px; } .classroom-title-row { flex-direction:column; } .classroom-actions { justify-content:stretch; } .classroom-actions button { flex:1; } }
