@@ -124,12 +124,20 @@ class AcademyService:
         }
 
     def _read_course(self, course_dir: Path):
-        metadata, body = _parse_markdown(course_dir / "course.md")
+        course_file = course_dir / "course.md"
+        if course_file.is_symlink() or course_file.resolve().parent != course_dir.resolve():
+            raise ValueError("Invalid course file location")
+        metadata, body = _parse_markdown(course_file)
         days = []
         for item in metadata.get("days", []):
-            day_path = course_dir / "daily" / f"day-{int(item['number']):03d}-{item['id']}.md"
-            if not COURSE_ID.fullmatch(str(item.get("id", ""))):
+            if not isinstance(item, dict) or not COURSE_ID.fullmatch(str(item.get("id", ""))):
                 raise ValueError("Invalid daily unit reference")
+            number = int(item.get("number", 0))
+            if number < 1 or number > 9999:
+                raise ValueError("Invalid daily unit number")
+            day_path = course_dir / "daily" / f"day-{number:03d}-{item['id']}.md"
+            if course_dir.resolve() not in day_path.resolve().parents:
+                raise ValueError("Daily unit path escapes its course")
             day_meta, day_body = _parse_markdown(day_path)
             days.append({**day_meta, "notes": day_body})
         return {**metadata, "overview": body, "days": days}
