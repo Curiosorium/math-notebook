@@ -1024,7 +1024,7 @@ function StudyWorkbench({ onOpenAcademy, onOpenNotebook }: { onOpenAcademy: () =
         if (!alive) return;
         setCourses(rows.filter((row)=>row.status!=="archived"));
         setProject(doc);
-        const textBlock = doc.blocks.find((block)=>block.type==="text");
+        const textBlock = doc.blocks.find((block)=>block.type==="text"&&block.kind==="study-note");
         setNote(textBlock?.body || "");
         setLoading(false);
       })
@@ -1047,7 +1047,7 @@ function StudyWorkbench({ onOpenAcademy, onOpenNotebook }: { onOpenAcademy: () =
   },[courseId]);
 
   const day=course?.days.find((item)=>item.id===dayId)||null;
-  const inkBlock=project?.blocks.find((block)=>block.type==="ink")||null;
+  const inkBlock=project?.blocks.find((block)=>block.type==="ink"&&block.kind==="study-workbench")||null;
   const readerBlock=project?.blocks.find((block)=>block.type==="reference"&&block.ref)||null;
   const inkValue=inkBlock&&project ? (project.assets[inkBlock.id] as Ink) : null;
 
@@ -1056,11 +1056,11 @@ function StudyWorkbench({ onOpenAcademy, onOpenNotebook }: { onOpenAcademy: () =
     setSaving(true);setError("");setMessage("");
     try {
       const blocks=[...project.blocks];
-      const index=blocks.findIndex((block)=>block.type==="text");
+      const index=blocks.findIndex((block)=>block.type==="text"&&block.kind==="study-note");
       if(index>=0) blocks[index]={...blocks[index],body:note};
-      else blocks.unshift({...newBlock("text"),body:note});
+      else blocks.unshift({...newBlock("text"),kind:"study-note",title:"学习工作台笔记",body:note});
       const saved=await api<Project>("document",{...project,blocks});
-      setProject(saved);setDirty(false);setNote(saved.blocks.find((block)=>block.type==="text")?.body||"");
+      setProject(saved);setDirty(false);setNote(saved.blocks.find((block)=>block.type==="text"&&block.kind==="study-note")?.body||"");
       setMessage("笔记与手写内容已保存到当前 Markdown 项目。");
     }catch(e){setError(String(e));}
     finally{setSaving(false);}
@@ -1074,7 +1074,7 @@ function StudyWorkbench({ onOpenAcademy, onOpenNotebook }: { onOpenAcademy: () =
 
   function addHandwriting() {
     if(!project)return;
-    const block=newBlock("ink");
+    const block={...newBlock("ink"),kind:"study-workbench",title:"学习工作台手写作业"};
     const asset:Ink={schema:"mathnb.ink",version:1,id:block.id,unit:"doc",strokes:[]};
     setProject({...project,blocks:[...project.blocks,block],assets:{...project.assets,[block.id]:asset}});
     setDirty(true);
