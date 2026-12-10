@@ -198,6 +198,12 @@ class Handler(BaseHTTPRequestHandler):
             if not self.authorized():
                 self.reply(401, {"error": "Authentication required"})
                 return
+            if route == "/api/academy/import-syllabus-pdf":
+                if self.headers.get_content_type() != "application/pdf":
+                    raise ValueError("Expected application/pdf")
+                course_id = self.headers.get("X-Course-Id", "")
+                self.reply(200, self.server.academy.import_syllabus_pdf(course_id, content))
+                return
             if route == "/api/upload":
                 if self.headers.get_content_type() != "application/octet-stream":
                     raise ValueError("Expected binary upload")
