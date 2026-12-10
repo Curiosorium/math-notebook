@@ -139,7 +139,7 @@ export function Reader({ block, onChange, onQuoteSelected }: { block: Block; onC
         <button
           onClick={() => {
             const selection = window.getSelection()?.toString();
-            if (selection) { setQuote(selection); onQuoteSelected?.(selection); }
+            if (selection) { setQuote(selection); onQuoteSelected?.(selection); onChange({ ...block, attrs: { ...block.attrs, quote: selection } }); }
           }}
         >
           引用选中文字
