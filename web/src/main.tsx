@@ -1290,7 +1290,7 @@ function App() {
                 <div className="eyebrow">YOUR MATHEMATICAL WORKSPACE</div>
                 <h1>让每一次学习，<em>都留下痕迹。</em></h1>
                 <p>从课程规划、教材阅读，到手写推导与数值实验，逐步建立属于自己的数学知识库。</p>
-                <button className="welcome-action" onClick={() => setActive("notebook")}>继续进入文档工作台 <span>→</span></button>
+                <button className="welcome-action" onClick={() => setActive("workbench")}>进入综合学习工作台 <span>→</span></button>
               </div>
               <div className="welcome-geometry" aria-hidden="true">
                 <div className="geometry-ring ring-one" /><div className="geometry-ring ring-two" />
@@ -1343,7 +1343,7 @@ function App() {
                 <button className="summary-open" onClick={() => setActive("notebook")}>打开文档 →</button>
               </> : <div className="summary-empty">{summaryError ? "当前文档尚未连接或需要登录。进入数学笔记即可打开现有工作台。" : "正在读取当前本地项目…"}</div>}
             </section>
-            <p className="dashboard-footnote">当前版本先建立统一导航与首页。课程管理、独立笔记本、教材 AI 导读和作业批改将在后续阶段逐项接入；此处不会用静态演示冒充已实现功能。</p>
+            <p className="dashboard-footnote">综合学习工作台已整合课程日程、Markdown/LaTeX 笔记、手写画布与 PDF/EPUB 阅读。AI 模型对话、教材 AI 导读和自动批改仍待接入。</p>
           </main>
         ) : (
           <main className="module-placeholder">
