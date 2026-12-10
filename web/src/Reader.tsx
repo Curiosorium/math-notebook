@@ -6,7 +6,7 @@ import type { Block } from "./types";
 import "pdfjs-dist/web/pdf_viewer.css";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-export function Reader({ block, onChange }: { block: Block; onChange: (block: Block) => void }) {
+export function Reader({ block, onChange, onQuoteSelected }: { block: Block; onChange: (block: Block) => void; onQuoteSelected?: (quote: string) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const text = useRef<HTMLDivElement>(null);
   const epubView = useRef<HTMLDivElement>(null);
@@ -139,7 +139,7 @@ export function Reader({ block, onChange }: { block: Block; onChange: (block: Bl
         <button
           onClick={() => {
             const selection = window.getSelection()?.toString();
-            if (selection) setQuote(selection);
+            if (selection) { setQuote(selection); onQuoteSelected?.(selection); }
           }}
         >
           引用选中文字
