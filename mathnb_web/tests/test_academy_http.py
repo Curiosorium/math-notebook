@@ -76,7 +76,7 @@ class TestAcademyHttp(unittest.TestCase):
         })
         status, parsed = self.request("/api/academy/import-syllabus", {
             "id": created["id"],
-            "text": "第一章 代数\\n1. 群\\n2. 环",
+            "text": "第一章 代数\n1. 群\n2. 环",
         })
         self.assertEqual(status, 200)
         self.assertEqual(parsed["section_count"], 1)
