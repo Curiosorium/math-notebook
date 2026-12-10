@@ -224,6 +224,10 @@ class Handler(BaseHTTPRequestHandler):
             elif route == "/api/academy/archive":
                 course_id = payload.get("id", "")
                 self.reply(200, self.server.academy.archive_course(course_id))
+            elif route == "/api/academy/import-syllabus":
+                course_id = payload.get("id", "")
+                source_text = payload.get("text", "")
+                self.reply(200, self.server.academy.import_syllabus(course_id, source_text))
             elif route == "/api/run":
                 self.run_code(payload)
             else:
