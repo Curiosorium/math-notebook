@@ -645,3 +645,8 @@ body { background: var(--paper); color: var(--ink); }
 .classroom-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:9px; margin-top:12px; }
 @media(max-width:950px) { .classroom-page { padding:22px 18px 35px; } .classroom-layout { grid-template-columns:225px minmax(0,1fr); } .classroom-content { padding:21px; } }
 @media(max-width:680px) { .classroom-page { padding:18px 12px 30px; } .classroom-layout { grid-template-columns:1fr; } .classroom-course-select { padding:13px; } .classroom-day-list { max-height:230px; overflow:auto; } .classroom-content { padding:17px; } .classroom-title-row { flex-direction:column; } .classroom-actions { justify-content:stretch; } .classroom-actions button { flex:1; } }
+
+.pdf-import-control { display:inline-flex; align-items:center; gap:7px; padding:9px 12px; border:1px solid #e0e5dc; border-radius:6px; background:#fffefa; color:#637367; font-size:10px; cursor:pointer; }
+.pdf-import-control:hover { border-color:#b8c9b7; background:#f5f7f1; }
+.pdf-import-control input { width:min(260px,55vw); color:#8a958b; font-size:9px; }
+.pdf-import-control input::file-selector-button { margin-right:7px; padding:5px 8px; border:0; border-radius:4px; background:#edf2eb; color:#58705c; font-size:9px; cursor:pointer; }
