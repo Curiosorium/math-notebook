@@ -743,3 +743,5 @@ body { background: var(--paper); color: var(--ink); }
 @media(max-width:1180px) { .study-grid { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } .assistant-panel { grid-column:1/-1; } .assistant-conversation { min-height:130px; } }
 @media(max-width:760px) { .study-workbench { padding:16px 12px 24px; } .study-workbench-head { align-items:stretch; flex-direction:column; } .study-mode-switch { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); } .study-mode-switch button { padding:8px 5px; font-size:9px; } .study-grid { grid-template-columns:minmax(0,1fr); } .assistant-panel { grid-column:auto; } .study-workbench-foot { flex-direction:column; } .study-note-editor { min-height:180px; } }
 @media(min-width:761px) and (max-width:980px) { .study-grid { grid-template-columns:minmax(0,1fr); } .assistant-panel { grid-column:auto; } }
+
+.assistant-selection { margin:5px 0 0; padding:7px 9px; border-left:2px solid #a6b99f; background:#f0f4ed; color:#718272; font-size:9px; line-height:1.7; white-space:pre-wrap; overflow-wrap:anywhere; }
