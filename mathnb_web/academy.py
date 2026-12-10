@@ -6,6 +6,7 @@ required to create, read, or update an Academy course.
 from __future__ import annotations
 
 import fcntl
+from io import BytesIO
 import json
 import os
 import re
@@ -16,6 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .syllabus import parse_syllabus
+from pypdf import PdfReader
 
 MAX_TEXT = 200_000
 COURSE_ID = re.compile(r"^[0-9a-f]{32}$")
@@ -93,6 +95,20 @@ class AcademyService:
         fd, temporary = tempfile.mkstemp(prefix=".mathnb-", dir=path.parent)
         try:
             with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(content)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, path)
+        finally:
+            if os.path.exists(temporary):
+                os.unlink(temporary)
+
+    @staticmethod
+    def _atomic_write_bytes(path: Path, content: bytes):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd, temporary = tempfile.mkstemp(prefix=".mathnb-", dir=path.parent)
+        try:
+            with os.fdopen(fd, "wb") as handle:
                 handle.write(content)
                 handle.flush()
                 os.fsync(handle.fileno())
@@ -319,6 +335,54 @@ class AcademyService:
                 "source": f"sources/{source_path.name}",
                 "source_id": source_id,
             }
+
+    def import_syllabus_pdf(self, course_id: str, pdf_bytes: bytes):
+        """Extract selectable PDF text and preserve the original PDF and text."""
+        if not isinstance(pdf_bytes, bytes):
+            raise TypeError("PDF upload must be binary")
+        if not pdf_bytes.startswith(b"%PDF-"):
+            raise ValueError("The uploaded file is not a valid PDF")
+        if len(pdf_bytes) > 32 * 1024 * 1024:
+            raise ValueError("PDF exceeds the 32 MiB upload limit")
+        try:
+            reader = PdfReader(BytesIO(pdf_bytes), strict=False)
+            if reader.is_encrypted:
+                raise ValueError("Encrypted PDFs are not supported; export an unlocked copy first")
+            if len(reader.pages) > 1000:
+                raise ValueError("PDF exceeds the 1000-page import limit")
+            page_texts = [(page.extract_text() or "").strip() for page in reader.pages]
+        except ValueError:
+            raise
+        except Exception as exc:
+            raise ValueError("Unable to read this PDF. Try exporting it again.") from exc
+        extracted = "\n\n".join(text for text in page_texts if text)
+        if not extracted.strip():
+            raise ValueError("No selectable text was found. Scanned PDFs need OCR before import.")
+        if len(extracted) > 200_000:
+            raise ValueError("Extracted text exceeds the 200,000-character import limit")
+        result = self.import_syllabus(course_id, extracted)
+        with self._transaction():
+            directory = self._course_dir(course_id)
+            pdf_path = directory / result["source"].replace(".md", ".pdf")
+            if pdf_path.parent.is_symlink() or pdf_path.parent.resolve().parent != directory.resolve():
+                raise ValueError("Invalid course sources directory")
+            self._atomic_write_bytes(pdf_path, pdf_bytes)
+            course_path = directory / "course.md"
+            metadata, body = _parse_markdown(course_path)
+            for item in metadata.get("syllabus_sources", []):
+                if item.get("id") == result["source_id"]:
+                    item["pdf_path"] = f"sources/{pdf_path.name}"
+                    item["page_count"] = len(page_texts)
+                    item["extracted_characters"] = len(extracted)
+                    break
+            metadata["updated_at"] = now_iso()
+            self._atomic_write(course_path, _frontmatter(metadata, body))
+        return {
+            **result,
+            "pdf_source": f"sources/{pdf_path.name}",
+            "page_count": len(page_texts),
+            "extracted_characters": len(extracted),
+        }
 
     def archive_course(self, course_id: str):
         return self.update_course({"id": course_id, "status": "archived"})
