@@ -46,7 +46,7 @@ def _parse_markdown(path: Path):
     metadata = json.loads(match.group(1))
     if not isinstance(metadata, dict):
         raise ValueError("Frontmatter must contain an object")
-    return metadata, match.group(2)
+    return metadata, match.group(2).strip("\\n")
 
 
 class AcademyService:
