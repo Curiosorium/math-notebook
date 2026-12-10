@@ -32,7 +32,7 @@ const names: Record<BlockType, string> = {
   image: "图片",
   unknown: "未知块（保留）",
 };
-function App() {
+function DocumentEditor() {
   const [project, setProject] = useState<Project | null>(null);
   const [dirty, setDirty] = useState(false);
   const [message, setMessage] = useState("正在读取文档…");
@@ -294,7 +294,7 @@ function App() {
     );
   return (
     <>
-      <header>
+      <header className="document-header">
         <div>
           <span className="eyebrow">MATH NOTEBOOK</span>
           <h1>数学笔记本</h1>
@@ -624,6 +624,143 @@ function App() {
         <a href="/third-party-notices.txt">开源组件许可</a>
       </footer>
     </>
+  );
+}
+
+type SectionId = "home" | "academy" | "notebook" | "laboratory" | "library" | "review" | "journal";
+const sections: { id: SectionId; label: string; en: string; icon: string }[] = [
+  { id: "home", label: "学习首页", en: "Overview", icon: "⌂" },
+  { id: "academy", label: "课程学院", en: "Academy", icon: "▤" },
+  { id: "notebook", label: "数学笔记", en: "Notebook", icon: "✎" },
+  { id: "laboratory", label: "计算实验室", en: "Laboratory", icon: "⌘" },
+  { id: "library", label: "教材与文献", en: "Library", icon: "▥" },
+  { id: "review", label: "作业与复习", en: "Review", icon: "✓" },
+  { id: "journal", label: "数学周报", en: "Math Journal", icon: "▧" },
+];
+
+function App() {
+  const [active, setActive] = useState<SectionId>("home");
+  const [summary, setSummary] = useState<{ blocks: number; code: number; ink: number; references: number } | null>(null);
+  const [summaryError, setSummaryError] = useState("");
+  useEffect(() => {
+    let alive = true;
+    api<Project>("document").then((data) => {
+      if (!alive) return;
+      setSummary({
+        blocks: data.blocks.length,
+        code: data.blocks.filter((b) => b.type === "code").length,
+        ink: data.blocks.filter((b) => b.type === "ink").length,
+        references: data.blocks.filter((b) => b.type === "reference").length,
+      });
+    }).catch((error) => { if (alive) setSummaryError(String(error)); });
+    return () => { alive = false; };
+  }, []);
+  const activeSection = sections.find((item) => item.id === active) || sections[0];
+  return (
+    <div className="app-shell">
+      <aside className="app-sidebar">
+        <div className="brand-lockup">
+          <div className="brand-mark">M</div>
+          <div><div className="brand-name">MATH NOTEBOOK</div><div className="brand-caption">PERSONAL WORKBENCH</div></div>
+        </div>
+        <div className="sidebar-label">WORKSPACE</div>
+        <nav className="side-nav" aria-label="主导航">
+          {sections.map((item) => (
+            <button key={item.id} className={"nav-item " + (active === item.id ? "active" : "")}
+              aria-current={active === item.id ? "page" : undefined} onClick={() => setActive(item.id)}>
+              <span className="nav-icon" aria-hidden="true">{item.icon}</span>
+              <span className="nav-copy"><span>{item.label}</span><small>{item.en}</small></span>
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="local-status"><span className="status-dot" /> LOCAL-FIRST</div>
+          <p>学习成果保存在启动时指定的本地项目目录中。</p>
+        </div>
+      </aside>
+      <div className="app-main">
+        <div className="app-topbar">
+          <div className="breadcrumb">MATH NOTEBOOK <span>/</span> {activeSection.en.toUpperCase()}</div>
+          <div className="topbar-meta">
+            <span className="local-pill"><span className="status-dot" /> 本机工作区</span>
+            <span className="topbar-divider" />
+            <span className="topbar-date">MATHEMATICS · LEARNING · RESEARCH</span>
+          </div>
+        </div>
+        {active === "notebook" ? <DocumentEditor /> : active === "home" ? (
+          <main className="dashboard-page">
+            <section className="welcome-panel">
+              <div>
+                <div className="eyebrow">YOUR MATHEMATICAL WORKSPACE</div>
+                <h1>让每一次学习，<em>都留下痕迹。</em></h1>
+                <p>从课程规划、教材阅读，到手写推导与数值实验，逐步建立属于自己的数学知识库。</p>
+                <button className="welcome-action" onClick={() => setActive("notebook")}>继续进入文档工作台 <span>→</span></button>
+              </div>
+              <div className="welcome-geometry" aria-hidden="true">
+                <div className="geometry-ring ring-one" /><div className="geometry-ring ring-two" />
+                <div className="geometry-axis axis-x" /><div className="geometry-axis axis-y" />
+                <span className="geometry-point point-a" /><span className="geometry-point point-b" />
+                <span className="geometry-formula">f(x) = ∫ φ(t) dt</span>
+              </div>
+            </section>
+            <div className="section-heading">
+              <div><div className="eyebrow">START HERE</div><h2>学习工作台</h2></div>
+              <span className="section-note">从一个入口，完成一整段学习循环</span>
+            </div>
+            <section className="dashboard-grid">
+              <button className="dashboard-card featured-card" onClick={() => setActive("academy")}>
+                <span className="card-index">01 / PLAN</span><span className="card-symbol">▤</span>
+                <strong>课程学院</strong><span className="card-description">从考纲和推荐书目建立逐日课程计划。</span><span className="card-link">规划一门课程 →</span>
+              </button>
+              <button className="dashboard-card" onClick={() => setActive("notebook")}>
+                <span className="card-index">02 / WRITE</span><span className="card-symbol">✎</span>
+                <strong>数学笔记</strong><span className="card-description">在同一份数学文档中组织文字、公式、手写和代码。</span><span className="card-link">打开现有编辑器 →</span>
+              </button>
+              <button className="dashboard-card" onClick={() => setActive("laboratory")}>
+                <span className="card-index">03 / COMPUTE</span><span className="card-symbol">⌘</span>
+                <strong>计算实验室</strong><span className="card-description">把数学模型转化为 Python 程序与数值实验。</span><span className="card-link">查看计算工作流 →</span>
+              </button>
+              <button className="dashboard-card" onClick={() => setActive("library")}>
+                <span className="card-index">04 / READ</span><span className="card-symbol">▥</span>
+                <strong>教材与文献</strong><span className="card-description">管理教材、论文、阅读位置与数学术语。</span><span className="card-link">进入个人书库 →</span>
+              </button>
+              <button className="dashboard-card" onClick={() => setActive("review")}>
+                <span className="card-index">05 / REVIEW</span><span className="card-symbol">✓</span>
+                <strong>作业与复习</strong><span className="card-description">集中查看提交、批改反馈和需要复习的知识点。</span><span className="card-link">查看复习系统 →</span>
+              </button>
+              <button className="dashboard-card" onClick={() => setActive("journal")}>
+                <span className="card-index">06 / DISCOVER</span><span className="card-symbol">▧</span>
+                <strong>数学周报</strong><span className="card-description">持续阅读数学研究进展，积累长期研究兴趣。</span><span className="card-link">查看期刊规划 →</span>
+              </button>
+            </section>
+            <div className="section-heading lower-heading">
+              <div><div className="eyebrow">CURRENT PROJECT</div><h2>当前文档概况</h2></div>
+              <span className="section-note">来自当前启动的本地项目</span>
+            </div>
+            <section className="project-summary">
+              {summary ? <>
+                <div className="summary-intro"><span className="summary-file">MD</span><div><strong>当前数学文档</strong><small>本地项目 · Markdown 与原始资产</small></div></div>
+                <div className="summary-stat"><strong>{summary.blocks}</strong><small>内容块</small></div>
+                <div className="summary-stat"><strong>{summary.ink}</strong><small>手写块</small></div>
+                <div className="summary-stat"><strong>{summary.code}</strong><small>Python 块</small></div>
+                <div className="summary-stat"><strong>{summary.references}</strong><small>教材引用</small></div>
+                <button className="summary-open" onClick={() => setActive("notebook")}>打开文档 →</button>
+              </> : <div className="summary-empty">{summaryError ? "当前文档尚未连接或需要登录。进入数学笔记即可打开现有工作台。" : "正在读取当前本地项目…"}</div>}
+            </section>
+            <p className="dashboard-footnote">当前版本先建立统一导航与首页。课程管理、独立笔记本、教材 AI 导读和作业批改将在后续阶段逐项接入；此处不会用静态演示冒充已实现功能。</p>
+          </main>
+        ) : (
+          <main className="module-placeholder">
+            <div className="eyebrow">WORK IN PROGRESS · PHASED DEVELOPMENT</div>
+            <div className="placeholder-icon">{activeSection.icon}</div>
+            <h1>{activeSection.label}</h1><p className="placeholder-en">{activeSection.en}</p>
+            <p className="placeholder-description">这个分区已经进入整体工作台的信息架构，但功能尚未接入。我们会按照产品策划案逐步实现，并继续复用现有的本地 Markdown、手写、阅读器与计算引擎。</p>
+            <div className="placeholder-boundary"><strong>当前可用能力</strong><span>现有数学文档编辑器 · Markdown / LaTeX · 手写 · 图形 · PDF/EPUB 引用 · 按需 Python</span></div>
+            <button className="welcome-action" onClick={() => setActive("notebook")}>先使用现有文档工作台 <span>→</span></button>
+          </main>
+        )}
+      </div>
+    </div>
   );
 }
 
