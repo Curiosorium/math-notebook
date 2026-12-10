@@ -15,6 +15,8 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .syllabus import parse_syllabus
+
 MAX_TEXT = 200_000
 COURSE_ID = re.compile(r"^[0-9a-f]{32}$")
 
@@ -274,6 +276,49 @@ class AcademyService:
             metadata["updated_at"] = now_iso()
             self._atomic_write(course_path, _frontmatter(metadata, old_body))
             return self._read_course(directory)
+
+    def import_syllabus(self, course_id: str, source_text: str):
+        """Preserve the original exam specification and return a reviewable outline."""
+        source_text = _text(source_text, "syllabus", 200_000)
+        parsed = parse_syllabus(source_text)
+        with self._transaction():
+            directory = self._course_dir(course_id)
+            course_path = directory / "course.md"
+            if not course_path.is_file():
+                raise FileNotFoundError("Course not found")
+            metadata, body = _parse_markdown(course_path)
+            sources_dir = directory / "sources"
+            sources_dir.mkdir(parents=True, exist_ok=True)
+            if sources_dir.is_symlink() or sources_dir.resolve().parent != directory.resolve():
+                raise ValueError("Invalid course sources directory")
+            source_id = uuid.uuid4().hex
+            source_path = sources_dir / f"exam-spec-{source_id}.md"
+            source_metadata = {
+                "type": "mathnb-syllabus-source",
+                "schema_version": 1,
+                "id": source_id,
+                "kind": "exam-specification",
+                "created_at": now_iso(),
+                "section_count": parsed["section_count"],
+                "topic_count": parsed["topic_count"],
+            }
+            self._atomic_write(source_path, _frontmatter(source_metadata, source_text))
+            sources = metadata.setdefault("syllabus_sources", [])
+            sources.append({
+                "id": source_id,
+                "kind": "exam-specification",
+                "path": f"sources/{source_path.name}",
+                "created_at": source_metadata["created_at"],
+                "section_count": parsed["section_count"],
+                "topic_count": parsed["topic_count"],
+            })
+            metadata["updated_at"] = now_iso()
+            self._atomic_write(course_path, _frontmatter(metadata, body))
+            return {
+                **parsed,
+                "source": f"sources/{source_path.name}",
+                "source_id": source_id,
+            }
 
     def archive_course(self, course_id: str):
         return self.update_course({"id": course_id, "status": "archived"})
