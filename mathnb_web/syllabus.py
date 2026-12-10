@@ -11,6 +11,7 @@ MAX_SYLLABUS_CHARS = 200_000
 
 _HEADING = re.compile(
     r"^(?:#{1,6}\s+.+|第[一二三四五六七八九十百零〇0-9]+[章节部分篇].*|"
+    r"[一二三四五六七八九十]+[、.．]\s*\S.*|"
     r"(?:Chapter|CHAPTER|Unit|UNIT|Part|PART)\s+[0-9IVXivx]+\b.*|"
     r"\d+(?:\.\d+){0,3}\s+\S.*)$"
 )
@@ -28,6 +29,7 @@ def parse_syllabus(text: str) -> dict:
 
     sections = []
     current = None
+    preamble = []
 
     def add_section(title, line_number):
         nonlocal current
@@ -44,14 +46,21 @@ def parse_syllabus(text: str) -> dict:
             add_section(re.sub(r"^#{1,6}\s*", "", line), line_number)
             continue
         if current is None:
-            add_section("未分类内容", line_number)
-        if bullet:
-            topic = bullet.group(1).strip()
-        else:
-            topic = line
+            # Keep pre-heading text as context. If the whole document has no
+            # headings, it becomes a single unclassified topic section.
+            preamble.append((line, line_number))
+            continue
+        topic = bullet.group(1).strip() if bullet else line
         if topic and topic not in current["topics"]:
             current["topics"].append(topic)
             current["source_lines"].append(line_number)
+
+    if not sections and preamble:
+        add_section("未分类内容", preamble[0][1])
+        for line, line_number in preamble:
+            if line not in current["topics"]:
+                current["topics"].append(line)
+                current["source_lines"].append(line_number)
 
     sections = [section for section in sections if section["topics"]]
     markdown = []
@@ -61,6 +70,7 @@ def parse_syllabus(text: str) -> dict:
         markdown.append("")
     return {
         "sections": sections,
+        "preamble": "\n".join(line for line, _ in preamble) if sections and preamble else "",
         "markdown": "\n".join(markdown).strip(),
         "topic_count": sum(len(section["topics"]) for section in sections),
         "section_count": len(sections),
