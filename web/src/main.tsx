@@ -999,9 +999,213 @@ function Classroom({ onOpenNotebook, onOpenAcademy }: { onOpenNotebook: () => vo
   );
 }
 
-type SectionId = "home" | "academy" | "classroom" | "notebook" | "laboratory" | "library" | "review" | "journal";
+
+type WorkMode = "assist" | "reading" | "project";
+function StudyWorkbench({ onOpenAcademy, onOpenNotebook }: { onOpenAcademy: () => void; onOpenNotebook: () => void }) {
+  const [courses, setCourses] = useState<Array<{id:string;title:string;status:string}>>([]);
+  const [courseId, setCourseId] = useState("");
+  const [course, setCourse] = useState<AcademyCourse | null>(null);
+  const [dayId, setDayId] = useState("");
+  const [project, setProject] = useState<Project | null>(null);
+  const [note, setNote] = useState("");
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [mode, setMode] = useState<WorkMode>("assist");
+  const [question, setQuestion] = useState("");
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const readerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let alive = true;
+    Promise.all([api<Array<{id:string;title:string;status:string}>>("academy/courses"), api<Project>("document")])
+      .then(([rows, doc]) => {
+        if (!alive) return;
+        setCourses(rows.filter((row)=>row.status!=="archived"));
+        setProject(doc);
+        const textBlock = doc.blocks.find((block)=>block.type==="text");
+        setNote(textBlock?.body || "");
+        setLoading(false);
+      })
+      .catch((e)=>{if(alive){setError(String(e));setLoading(false);}});
+    return ()=>{alive=false;};
+  }, []);
+
+  useEffect(()=>{
+    if(!courseId){setCourse(null);setDayId("");return;}
+    let alive=true;
+    api<AcademyCourse>("academy/course?id="+encodeURIComponent(courseId))
+      .then((data)=>{
+        if(!alive)return;
+        setCourse(data);
+        const target=data.days.find((day)=>day.status==="learning")||data.days.find((day)=>day.status==="planned")||data.days[0];
+        setDayId(target?.id||"");
+        setError("");
+      }).catch((e)=>{if(alive)setError(String(e));});
+    return ()=>{alive=false;};
+  },[courseId]);
+
+  const day=course?.days.find((item)=>item.id===dayId)||null;
+  const inkBlock=project?.blocks.find((block)=>block.type==="ink")||null;
+  const readerBlock=project?.blocks.find((block)=>block.type==="reference"&&block.ref)||null;
+  const inkValue=inkBlock&&project ? (project.assets[inkBlock.id] as Ink) : null;
+
+  async function saveNotebook() {
+    if(!project)return;
+    setSaving(true);setError("");setMessage("");
+    try {
+      const blocks=[...project.blocks];
+      const index=blocks.findIndex((block)=>block.type==="text");
+      if(index>=0) blocks[index]={...blocks[index],body:note};
+      else blocks.unshift({...newBlock("text"),body:note});
+      const saved=await api<Project>("document",{...project,blocks});
+      setProject(saved);setDirty(false);setNote(saved.blocks.find((block)=>block.type==="text")?.body||"");
+      setMessage("笔记与手写内容已保存到当前 Markdown 项目。");
+    }catch(e){setError(String(e));}
+    finally{setSaving(false);}
+  }
+
+  function updateInk(value:Ink) {
+    if(!project||!inkBlock)return;
+    setProject({...project,assets:{...project.assets,[inkBlock.id]:value}});
+    setDirty(true);
+  }
+
+  function addHandwriting() {
+    if(!project)return;
+    const block=newBlock("ink");
+    const asset:Ink={schema:"mathnb.ink",version:1,id:block.id,unit:"doc",strokes:[]};
+    setProject({...project,blocks:[...project.blocks,block],assets:{...project.assets,[block.id]:asset}});
+    setDirty(true);
+  }
+
+  function updateReader(block:Block) {
+    if(!project)return;
+    setProject({...project,blocks:project.blocks.map((item)=>item.id===block.id?block:item)});
+    setDirty(true);
+  }
+
+  function openReading() {
+    setMode("reading");
+    window.setTimeout(()=>readerRef.current?.scrollIntoView({behavior:"smooth",block:"start"}),50);
+  }
+
+  return (
+    <main className="study-workbench">
+      <div className="study-workbench-head">
+        <div className="study-title">
+          <div className="eyebrow">A CONTINUOUS MATHEMATICAL LEARNING SPACE</div>
+          <h1>学习工作台</h1>
+          <p>阅读、思考、书写与讨论，在同一个学习现场完成。</p>
+        </div>
+        <div className="study-mode-switch" role="tablist" aria-label="工作模式">
+          <button role="tab" aria-selected={mode==="assist"} className={mode==="assist"?"selected":""} onClick={()=>setMode("assist")}>✳ AI 辅助学习</button>
+          <button role="tab" aria-selected={mode==="reading"} className={mode==="reading"?"selected":""} onClick={openReading}>▤ 教材阅读</button>
+          <button role="tab" aria-selected={mode==="project"} className={mode==="project"?"selected":""} onClick={()=>{setMode("project");onOpenAcademy();}}>⌘ 项目模式</button>
+        </div>
+      </div>
+
+      {error&&<div className="academy-alert" role="alert">{error}</div>}
+      {message&&<div className="academy-message" role="status">{message}</div>}
+
+      <div className="study-grid">
+        <section className="study-panel note-panel">
+          <div className="study-panel-heading">
+            <div><div className="study-kicker">01 / NOTEBOOK</div><h2>数学笔记</h2></div>
+            <span className={dirty?"study-unsaved":"study-saved"}>{dirty?"未保存":"本地文档"}</span>
+          </div>
+          <div className="note-tools"><span>Markdown</span><span>LaTeX</span><span>实时预览</span><button onClick={onOpenNotebook}>完整编辑器 ↗</button></div>
+          <label className="study-note-label" htmlFor="study-note-editor">编辑区</label>
+          <textarea id="study-note-editor" className="study-note-editor" value={note} onChange={(e)=>{setNote(e.target.value);setDirty(true);}} placeholder={"# 今日笔记\n\n在这里记录定义、定理、推导与证明……\n\n例如：\n$\nf(x)=\\int_a^b f(x)\\,dx\n$"} />
+          <div className="study-preview-heading"><span>LIVE PREVIEW</span><span>KaTeX · GFM</span></div>
+          <div className="study-note-preview prose">
+            {note.trim()?<Markdown remarkPlugins={[remarkGfm,remarkMath]} rehypePlugins={[rehypeKatex]}>{note}</Markdown>:<p className="study-placeholder">笔记预览会显示在这里。</p>}
+          </div>
+          <div className="study-note-footer">
+            <span>保存至当前项目 Markdown 文档</span>
+            <button className="welcome-action" onClick={()=>void saveNotebook()} disabled={!dirty||saving}>{saving?"保存中…":"保存笔记"}</button>
+          </div>
+        </section>
+
+        <section className="study-panel lesson-panel">
+          <div className="study-panel-heading">
+            <div><div className="study-kicker">02 / TODAY'S STUDY</div><h2>今日学习</h2></div>
+            <span className="study-date">{new Date().toLocaleDateString("zh-CN",{year:"numeric",month:"2-digit",day:"2-digit"})}</span>
+          </div>
+          {loading?<p className="study-placeholder">正在读取课程与文档…</p>:<>
+            <label className="study-course-select">当前学习项目
+              <select value={courseId} onChange={(e)=>setCourseId(e.target.value)}>
+                <option value="">选择课程项目</option>
+                {courses.map((item)=><option key={item.id} value={item.id}>{item.title}</option>)}
+              </select>
+            </label>
+            {course&&<>
+              <div className="study-progress-card">
+                <div className="study-progress-meta"><span>{course.title}</span><strong>{course.days.filter((item)=>item.status==="completed").length} / {course.days.length} DAYS</strong></div>
+                <div className="study-progress-track"><i style={{width:(course.days.length?course.days.filter((item)=>item.status==="completed").length/course.days.length*100:0)+"%"}}/></div>
+                <div className="study-day-select"><label>学习日<select value={dayId} onChange={(e)=>setDayId(e.target.value)}>{course.days.map((item)=><option key={item.id} value={item.id}>Day {String(item.number).padStart(3,"0")} · {item.title}</option>)}</select></label></div>
+              </div>
+              {day?<div className="study-assignment">
+                <div className="study-day-heading"><span>DAY {String(day.number).padStart(3,"0")}</span><span className={"day-status status-"+day.status}>{dayStatusLabels[day.status]}</span></div>
+                <h3>{day.title}</h3>
+                <div className="study-task-block"><strong>今日知识点</strong><p>{day.topics||"课程学院尚未填写今日知识点。"}</p></div>
+                <div className="study-task-block"><strong>教材阅读</strong><p>{day.reading||"尚未指定教材章节与页码。"}</p></div>
+                <div className="study-task-block assignment-task"><strong>ASSIGNMENT</strong><p>{day.assignment||"尚未布置作业。"}</p></div>
+                <div className="study-handwriting">
+                  <div className="study-handwriting-head"><strong>手写作业区</strong><span>触控笔 / 鼠标 / 触控板</span></div>
+                  {inkValue?<InkEditor value={inkValue} onChange={updateInk}/>:<div className="study-handwriting-empty"><span>✎</span><p>在这里开始书写推导与解题过程。</p><button onClick={addHandwriting}>＋ 创建手写画布</button></div>}
+                </div>
+                <button className="study-complete-button" onClick={async()=>{
+                  if(!course)return;
+                  const days=course.days.map((item)=>item.id===day.id?{...item,status:"completed" as DayStatus}:item);
+                  try{const saved=await api<AcademyCourse>("academy/course",{...course,days});setCourse(saved);setMessage("已将今天标记为完成。");}
+                  catch(e){setError(String(e));}
+                }}>标记今日学习完成</button>
+              </div>:<div className="study-empty">这门课程还没有逐日学习计划。<button onClick={onOpenAcademy}>前往课程学院添加 →</button></div>}
+            </>}
+            {!course&&<div className="study-empty">选择一门课程，今日知识点、阅读任务和作业会显示在这里。<button onClick={onOpenAcademy}>建立 / 管理课程 →</button></div>}
+          </>}
+        </section>
+
+        <section className="study-panel assistant-panel">
+          <div className="study-panel-heading">
+            <div><div className="study-kicker">03 / AI TUTOR</div><h2>AI 助教</h2></div>
+            <span className="assistant-status"><i/>待接入</span>
+          </div>
+          <div className="assistant-context">
+            <span>当前上下文</span>
+            <strong>{course?.title||"尚未选择课程"}</strong>
+            <small>{day?("Day "+day.number+" · "+day.title):"选择课程后可建立学习上下文"}</small>
+          </div>
+          <div className="assistant-conversation">
+            <div className="assistant-welcome-mark">∑</div>
+            <h3>让问题从这里开始</h3>
+            <p>未来的助教会结合当前课程、今日知识点、笔记和教材选区回答，而不是只进行无上下文的聊天。</p>
+            <div className="assistant-capabilities">
+              <span>概念解释</span><span>证明推导</span><span>作业讨论</span><span>错因分析</span>
+            </div>
+          </div>
+          <div className="assistant-compose">
+            <textarea rows={3} value={question} onChange={(e)=>setQuestion(e.target.value)} placeholder="写下你在学习中遇到的问题……"/>
+            <div><small>AI 服务尚未配置；此处暂不发送或模拟回答。</small><button disabled={!question.trim()} title="AI 接口尚未接入">发送 ↗</button></div>
+          </div>
+          <div className="study-reader" ref={readerRef}>
+            <div className="study-reader-heading"><div><div className="study-kicker">04 / TEXTBOOK LINK</div><strong>教材联动 · 划词阅读</strong></div><button onClick={onOpenNotebook}>管理教材 ↗</button></div>
+            {readerBlock&&project?<Reader block={readerBlock} onChange={updateReader}/>:<div className="study-reader-empty"><p>当前文档还没有关联 PDF / EPUB 教材。</p><button onClick={onOpenNotebook}>在数学笔记中添加教材引用</button></div>}
+            <p className="study-reader-note">当前支持 PDF / EPUB 阅读、页码或章节位置保存和摘录；AI 划词讲解将在模型服务接入后启用。</p>
+          </div>
+        </section>
+      </div>
+      <div className="study-workbench-foot"><span>LOCAL-FIRST · MARKDOWN · ORIGINAL INK ASSETS</span><span>笔记与手写数据保存在本地项目中</span></div>
+    </main>
+  );
+}
+
+type SectionId = "home" | "workbench" | "academy" | "classroom" | "notebook" | "laboratory" | "library" | "review" | "journal";
 const sections: { id: SectionId; label: string; en: string; icon: string }[] = [
   { id: "home", label: "学习首页", en: "Overview", icon: "⌂" },
+  { id: "workbench", label: "学习工作台", en: "Workbench", icon: "▦" },
   { id: "academy", label: "课程学院", en: "Academy", icon: "▤" },
   { id: "classroom", label: "每日课堂", en: "Classroom", icon: "◫" },
   { id: "notebook", label: "数学笔记", en: "Notebook", icon: "✎" },
@@ -1012,7 +1216,7 @@ const sections: { id: SectionId; label: string; en: string; icon: string }[] = [
 ];
 
 function App() {
-  const [active, setActive] = useState<SectionId>("home");
+  const [active, setActive] = useState<SectionId>("workbench");
   const [summary, setSummary] = useState<{ blocks: number; code: number; ink: number; references: number } | null>(null);
   const [summaryError, setSummaryError] = useState("");
   useEffect(() => {
@@ -1060,7 +1264,7 @@ function App() {
             <span className="topbar-date">MATHEMATICS · LEARNING · RESEARCH</span>
           </div>
         </div>
-        {active === "notebook" ? <DocumentEditor /> : active === "academy" ? <Academy /> : active === "classroom" ? <Classroom onOpenNotebook={() => setActive("notebook")} onOpenAcademy={() => setActive("academy")} /> : active === "home" ? (
+        {active === "notebook" ? <DocumentEditor /> : active === "academy" ? <Academy /> : active === "classroom" ? <Classroom onOpenNotebook={() => setActive("notebook")} onOpenAcademy={() => setActive("academy")} /> : active === "workbench" ? <StudyWorkbench onOpenNotebook={() => setActive("notebook")} onOpenAcademy={() => setActive("academy")} /> : active === "home" ? (
           <main className="dashboard-page">
             <section className="welcome-panel">
               <div>
