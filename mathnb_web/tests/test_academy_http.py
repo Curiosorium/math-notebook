@@ -70,6 +70,20 @@ class TestAcademyHttp(unittest.TestCase):
         self.assertEqual(archived["status"], "archived")
         self.assertTrue((self.root / ".mathnb" / "academy" / "courses" / course_id / "course.md").is_file())
 
+    def test_syllabus_import_route_archives_source(self):
+        _, created = self.request("/api/academy/courses", {
+            "title": "Algebra Exam", "kind": "competition",
+        })
+        status, parsed = self.request("/api/academy/import-syllabus", {
+            "id": created["id"],
+            "text": "第一章 代数\\n1. 群\\n2. 环",
+        })
+        self.assertEqual(status, 200)
+        self.assertEqual(parsed["section_count"], 1)
+        self.assertEqual(parsed["topic_count"], 2)
+        source = self.root / ".mathnb" / "academy" / "courses" / created["id"] / parsed["source"]
+        self.assertTrue(source.is_file())
+
     def test_academy_endpoints_require_authentication(self):
         self.server.token = "local-test-token"
         self.assertEqual(self.request("/api/academy/courses")[0], 401)
