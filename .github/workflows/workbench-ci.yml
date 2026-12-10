@@ -22,11 +22,12 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements-workbench.txt
       - name: Core tests
-        run: PYTHONPATH=mathnb:. python -m unittest discover -s mathnb/tests -t . -v
+        run: python -m unittest discover -s tests -t . -v
+        working-directory: mathnb
       - name: Document server and Academy tests
-        run: PYTHONPATH=mathnb:. python -m unittest discover -s mathnb_web/tests -t . -v
+        run: PYTHONPATH=mathnb:. python -m unittest discover -s mathnb_web/tests -v
       - name: marimo adapter tests
-        run: PYTHONPATH=upstream:mathnb:. python -m unittest discover -s mathnb_marimo/tests -t . -v
+        run: PYTHONPATH=upstream:mathnb:. python -m unittest discover -s mathnb_marimo/tests -v
 
   frontend:
     runs-on: ubuntu-latest
