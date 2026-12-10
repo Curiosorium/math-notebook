@@ -1013,6 +1013,7 @@ function StudyWorkbench({ onOpenAcademy, onOpenNotebook }: { onOpenAcademy: () =
   const [loading, setLoading] = useState(true);
   const [mode, setMode] = useState<WorkMode>("assist");
   const [question, setQuestion] = useState("");
+  const [selectedText, setSelectedText] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [login, setLogin] = useState(false);
@@ -1194,6 +1195,7 @@ function StudyWorkbench({ onOpenAcademy, onOpenNotebook }: { onOpenAcademy: () =
             <span>当前上下文</span>
             <strong>{course?.title||"尚未选择课程"}</strong>
             <small>{day?("Day "+day.number+" · "+day.title):"选择课程后可建立学习上下文"}</small>
+            {selectedText&&<blockquote className="assistant-selection">教材选区：{selectedText}</blockquote>}
           </div>
           <div className="assistant-conversation">
             <div className="assistant-welcome-mark">∑</div>
@@ -1209,7 +1211,7 @@ function StudyWorkbench({ onOpenAcademy, onOpenNotebook }: { onOpenAcademy: () =
           </div>
           <div className="study-reader" ref={readerRef}>
             <div className="study-reader-heading"><div><div className="study-kicker">04 / TEXTBOOK LINK</div><strong>教材联动 · 划词阅读</strong></div><button onClick={onOpenNotebook}>管理教材 ↗</button></div>
-            {readerBlock&&project?<Reader block={readerBlock} onChange={updateReader}/>:<div className="study-reader-empty"><p>当前文档还没有关联 PDF / EPUB 教材。</p><button onClick={onOpenNotebook}>在数学笔记中添加教材引用</button></div>}
+            {readerBlock&&project?<Reader block={readerBlock} onChange={updateReader} onQuoteSelected={setSelectedText}/>:<div className="study-reader-empty"><p>当前文档还没有关联 PDF / EPUB 教材。</p><button onClick={onOpenNotebook}>在数学笔记中添加教材引用</button></div>}
             <p className="study-reader-note">当前支持 PDF / EPUB 阅读、页码或章节位置保存和摘录；AI 划词讲解将在模型服务接入后启用。</p>
           </div>
         </section>
