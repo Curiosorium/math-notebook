@@ -535,7 +535,7 @@ body { background: var(--paper); color: var(--ink); }
 .academy-form > label,.course-edit-grid label,.day-create-form label,.daily-fields label { display:flex; flex-direction:column; gap:6px; color:#5e6e61; font-size:11px; font-weight:600; }
 .academy-form > label { margin-top:16px; }
 .academy-form input,.academy-form textarea,.academy-form select,.course-edit-grid input,.course-edit-grid textarea,.course-edit-grid select,.day-create-form input,.day-create-form textarea,.daily-fields input,.daily-fields textarea,.daily-fields select {
-  width:100%; min-width:0; padding:10px 11px; border:1px solid #e2e6dd; border-radius:6px; background:#fff; color:#34483a; font:400 12px/1.6 inherit; outline:none;
+  width:100%; min-width:0; padding:10px 11px; border:1px solid #e2e6dd; border-radius:6px; background:#fff; color:#34483a; font:inherit; font-size:12px; line-height:1.6; outline:none;
 }
 .academy-form input:focus,.academy-form textarea:focus,.academy-form select:focus,.course-edit-grid input:focus,.course-edit-grid textarea:focus,.course-edit-grid select:focus,.day-create-form input:focus,.day-create-form textarea:focus,.daily-fields input:focus,.daily-fields textarea:focus,.daily-fields select:focus { border-color:#91ad93; box-shadow:0 0 0 3px #eaf0e9; }
 .academy-form textarea,.course-edit-grid textarea,.day-create-form textarea,.daily-fields textarea { resize:vertical; }
