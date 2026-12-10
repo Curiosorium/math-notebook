@@ -650,3 +650,96 @@ body { background: var(--paper); color: var(--ink); }
 .pdf-import-control:hover { border-color:#b8c9b7; background:#f5f7f1; }
 .pdf-import-control input { width:min(260px,55vw); color:#8a958b; font-size:9px; }
 .pdf-import-control input::file-selector-button { margin-right:7px; padding:5px 8px; border:0; border-radius:4px; background:#edf2eb; color:#58705c; font-size:9px; cursor:pointer; }
+
+/* Integrated three-column Study Workbench */
+.study-workbench { max-width:none; width:100%; margin:0; padding:22px 22px 30px; }
+.study-workbench-head { display:flex; align-items:flex-end; justify-content:space-between; gap:20px; margin:0 0 18px; }
+.study-title h1 { margin:5px 0 3px; color:#354b3d; font:400 29px Georgia,"Noto Serif SC",serif; }
+.study-title p { margin:0; color:#829087; font-size:11px; }
+.study-mode-switch { display:flex; align-items:center; gap:5px; padding:4px; border:1px solid #e5e8e0; border-radius:8px; background:#f0f2ec; }
+.study-mode-switch button { padding:8px 12px; border:1px solid transparent; border-radius:6px; background:transparent; color:#758177; font-size:10px; white-space:nowrap; }
+.study-mode-switch button.selected { border-color:#e2e8de; background:#fffefa; color:#425c48; box-shadow:0 1px 3px #2330470b; }
+.study-grid { display:grid; grid-template-columns:minmax(260px,1.02fr) minmax(280px,.94fr) minmax(300px,1.08fr); gap:13px; align-items:stretch; }
+.study-panel { min-width:0; padding:15px; border:1px solid #e5e8e0; border-radius:10px; background:#fffefa; box-shadow:0 2px 8px #26324406; }
+.study-panel-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; padding-bottom:12px; border-bottom:1px solid #edf0e9; }
+.study-panel-heading h2 { margin:3px 0 0; color:#405747; font:400 19px Georgia,"Noto Serif SC",serif; }
+.study-kicker { color:#9aa69a; font-size:8px; font-weight:700; letter-spacing:.14em; }
+.study-saved,.study-unsaved,.study-date { flex-shrink:0; padding:4px 7px; border-radius:4px; background:#f0f3ed; color:#829083; font-size:9px; }
+.study-unsaved { background:#fbf1e8; color:#a77b52; }
+.note-tools { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:10px 0; }
+.note-tools span { padding:3px 6px; border-radius:3px; background:#f2f4ef; color:#879287; font-size:8px; }
+.note-tools button,.study-reader-heading button { margin-left:auto; padding:4px 7px; border-color:#e5e9e1; color:#6c806e; font-size:9px; }
+.study-note-label { display:block; margin:0 0 5px; color:#7d8a7e; font-size:9px; }
+.study-note-editor { min-height:230px; max-height:440px; border-color:#e6e9e2; background:#fcfcf8; color:#34483a; font:12px/1.85 ui-monospace,SFMono-Regular,Menlo,monospace; }
+.study-note-editor:focus { outline:none; border-color:#a7bba5; box-shadow:0 0 0 3px #eef3eb; }
+.study-preview-heading { display:flex; justify-content:space-between; margin:13px 0 7px; color:#9aa69a; font-size:8px; letter-spacing:.1em; }
+.study-note-preview { min-height:145px; max-height:280px; overflow:auto; padding:12px; border:1px solid #edf0e9; border-radius:6px; background:#fff; color:#526456; font-size:12px; }
+.study-note-preview.prose { font-size:12px; }
+.study-note-preview .katex-display { overflow-x:auto; overflow-y:hidden; }
+.study-placeholder { color:#a3aca2; font-size:10px; }
+.study-note-footer { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:12px; }
+.study-note-footer span { color:#9aa39a; font-size:8px; }
+.study-note-footer button { padding:7px 10px; font-size:9px; }
+.study-course-select { display:flex; flex-direction:column; gap:5px; margin:12px 0; color:#7d8a7e; font-size:9px; }
+.study-course-select select,.study-day-select select { width:100%; padding:8px; border:1px solid #e4e8e0; border-radius:5px; background:#fff; color:#4d6251; font-size:10px; }
+.study-progress-card { padding:11px; border:1px solid #e8ece4; border-radius:7px; background:#f8f9f5; }
+.study-progress-meta { display:flex; justify-content:space-between; gap:7px; color:#637665; font-size:9px; }
+.study-progress-meta strong { color:#89988a; font-size:8px; letter-spacing:.08em; }
+.study-progress-track { height:5px; margin:8px 0 10px; overflow:hidden; border-radius:8px; background:#e5e9e1; }
+.study-progress-track i { display:block; height:100%; border-radius:8px; background:#91a98f; }
+.study-day-select label { display:flex; flex-direction:column; gap:5px; color:#879387; font-size:9px; }
+.study-assignment { padding-top:13px; }
+.study-day-heading { display:flex; align-items:center; justify-content:space-between; color:#9ba69b; font-size:8px; letter-spacing:.12em; }
+.study-assignment h3 { margin:7px 0 13px; color:#405747; font:400 18px Georgia,"Noto Serif SC",serif; }
+.study-task-block { padding:9px 0; border-top:1px solid #f0f1ec; }
+.study-task-block strong { color:#708171; font-size:9px; }
+.study-task-block p { margin:4px 0 0; color:#69786c; font-size:10px; line-height:1.8; white-space:pre-wrap; }
+.assignment-task { margin-top:3px; padding:11px; border:1px solid #e8ece4; border-radius:6px; background:#f8f9f5; }
+.assignment-task strong { letter-spacing:.1em; }
+.study-handwriting { margin-top:13px; padding-top:11px; border-top:1px solid #edf0e9; }
+.study-handwriting-head { display:flex; justify-content:space-between; gap:6px; margin-bottom:8px; }
+.study-handwriting-head strong { color:#526755; font-size:10px; }
+.study-handwriting-head span { color:#9aa39a; font-size:8px; }
+.study-handwriting .drawing { min-height:140px; background-size:13px 13px; }
+.study-handwriting-empty { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:130px; border:1px dashed #dce4d9; border-radius:6px; background:#fbfcf8; text-align:center; }
+.study-handwriting-empty > span { color:#9aaf98; font-size:24px; }
+.study-handwriting-empty p { margin:3px 0 9px; color:#8d998e; font-size:9px; }
+.study-handwriting-empty button,.study-empty button,.study-reader-empty button { border-color:#dfe7dc; color:#617963; font-size:9px; }
+.study-complete-button { width:100%; margin-top:12px; padding:8px; border-color:#dce7d9; background:#edf3ea; color:#547056; font-size:10px; }
+.study-complete-button:hover { background:#e4ede1; }
+.study-empty { padding:22px 10px; color:#929e92; font-size:10px; line-height:1.8; text-align:center; }
+.study-empty button { display:block; margin:10px auto 0; }
+.assistant-status { display:flex; align-items:center; gap:5px; padding:4px 7px; border-radius:4px; background:#f5f1e9; color:#a28b6a; font-size:8px; }
+.assistant-status i { width:5px; height:5px; border-radius:50%; background:#c4a477; }
+.assistant-context { display:flex; flex-direction:column; gap:4px; margin:12px 0; padding:10px; border:1px solid #e8ece4; border-radius:6px; background:#f8f9f5; }
+.assistant-context span { color:#9aa69a; font-size:8px; }
+.assistant-context strong { color:#526755; font-size:10px; }
+.assistant-context small { color:#929e92; font-size:8px; }
+.assistant-conversation { display:flex; min-height:170px; flex-direction:column; align-items:center; justify-content:center; padding:18px 13px; border:1px solid #edf0e9; border-radius:7px; background:linear-gradient(145deg,#fffefa,#f8faf5); text-align:center; }
+.assistant-welcome-mark { display:grid; width:35px; height:35px; place-items:center; border:1px solid #dfe8dc; border-radius:50%; color:#78927a; font:20px Georgia,serif; }
+.assistant-conversation h3 { margin:9px 0 5px; color:#4a604e; font:400 16px Georgia,"Noto Serif SC",serif; }
+.assistant-conversation p { max-width:280px; margin:0; color:#89958a; font-size:9px; line-height:1.8; }
+.assistant-capabilities { display:flex; flex-wrap:wrap; justify-content:center; gap:5px; margin-top:12px; }
+.assistant-capabilities span { padding:4px 7px; border-radius:4px; background:#eef2eb; color:#778b78; font-size:8px; }
+.assistant-compose { margin:10px 0 14px; padding:9px; border:1px solid #e5e9e1; border-radius:7px; }
+.assistant-compose textarea { min-height:64px; padding:5px; border:0; background:transparent; color:#526456; font-size:10px; resize:vertical; }
+.assistant-compose textarea:focus { outline:none; }
+.assistant-compose > div { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+.assistant-compose small { color:#a0a99f; font-size:8px; }
+.assistant-compose button { padding:5px 9px; border-color:#dfe7dc; color:#668068; font-size:9px; }
+.study-reader { scroll-margin-top:15px; padding-top:12px; border-top:1px solid #edf0e9; }
+.study-reader-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:9px; }
+.study-reader-heading strong { display:block; margin-top:3px; color:#536a56; font-size:10px; }
+.study-reader .pdf-page { max-height:300px; overflow:auto; }
+.study-reader .epub-view { min-height:300px; height:300px !important; overflow:hidden; }
+.study-reader .reader { font-size:9px; }
+.study-reader .reader .tools { gap:4px; }
+.study-reader .reader button,.study-reader .reader input,.study-reader .reader textarea { font-size:9px; }
+.study-reader .reader textarea { min-height:50px; }
+.study-reader-empty { padding:15px 8px; border:1px dashed #e0e7dc; border-radius:6px; text-align:center; }
+.study-reader-empty p { color:#929e92; font-size:9px; }
+.study-reader-note { color:#a0a99f; font-size:8px; line-height:1.6; }
+.study-workbench-foot { display:flex; justify-content:space-between; gap:10px; padding:12px 2px 0; color:#a0a99f; font-size:8px; letter-spacing:.06em; }
+@media(max-width:1180px) { .study-grid { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } .assistant-panel { grid-column:1/-1; } .assistant-conversation { min-height:130px; } }
+@media(max-width:760px) { .study-workbench { padding:16px 12px 24px; } .study-workbench-head { align-items:stretch; flex-direction:column; } .study-mode-switch { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); } .study-mode-switch button { padding:8px 5px; font-size:9px; } .study-grid { grid-template-columns:minmax(0,1fr); } .assistant-panel { grid-column:auto; } .study-workbench-foot { flex-direction:column; } .study-note-editor { min-height:180px; } }
+@media(min-width:761px) and (max-width:980px) { .study-grid { grid-template-columns:minmax(0,1fr); } .assistant-panel { grid-column:auto; } }
