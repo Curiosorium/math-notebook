@@ -11,6 +11,7 @@ import { Reader } from "./Reader";
 import { exportHtml } from "./export";
 import {
   api,
+  id as newId,
   block as newBlock,
   fenced,
   source,
@@ -627,6 +628,233 @@ function DocumentEditor() {
   );
 }
 
+
+type CourseKind = "course" | "competition" | "self-study" | "research";
+type DayStatus = "planned" | "learning" | "submitted" | "completed" | "review";
+type AcademyDay = {
+  id: string; number: number; title: string; topics: string; reading: string;
+  assignment: string; status: DayStatus; notes: string;
+};
+type AcademyCourse = {
+  id: string; title: string; kind: CourseKind; status: string; target_date: string;
+  weekly_hours: string; days_per_week: string; current_level: string; goal: string;
+  books: string[]; overview: string; days: AcademyDay[]; created_at: string; updated_at: string;
+};
+const emptyCourseDraft = {
+  title: "", kind: "course" as CourseKind, target_date: "", weekly_hours: "6",
+  days_per_week: "5", current_level: "", goal: "", books: "", overview: "",
+};
+const dayStatusLabels: Record<DayStatus, string> = {
+  planned: "待学习", learning: "学习中", submitted: "已提交", completed: "已完成", review: "需要复习",
+};
+
+function Academy() {
+  const [courses, setCourses] = useState<Array<Pick<AcademyCourse, "id" | "title" | "kind" | "status" | "target_date" | "updated_at"> & {day_count:number;completed_days:number}>>([]);
+  const [selectedId, setSelectedId] = useState("");
+  const [course, setCourse] = useState<AcademyCourse | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [createDraft, setCreateDraft] = useState(emptyCourseDraft);
+  const [booksText, setBooksText] = useState("");
+  const [addingDay, setAddingDay] = useState(false);
+  const [dayDraft, setDayDraft] = useState({title:"",topics:"",reading:"",assignment:""});
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const loadCourses = useCallback(async () => {
+    setLoading(true);
+    try {
+      const rows = await api<typeof courses>("academy/courses");
+      setCourses(rows);
+      if (selectedId && !rows.some((row) => row.id === selectedId)) setSelectedId("");
+    } catch (e) { setError(String(e)); }
+    finally { setLoading(false); }
+  }, [selectedId]);
+
+  useEffect(() => { void loadCourses(); }, [loadCourses]);
+
+  useEffect(() => {
+    if (!selectedId) { setCourse(null); return; }
+    let alive = true;
+    setCourse(null);
+    api<AcademyCourse>("academy/course?id=" + encodeURIComponent(selectedId))
+      .then((data) => {
+        if (!alive) return;
+        setCourse(data);
+        setBooksText(data.books.join("\n"));
+        setError("");
+      })
+      .catch((e) => { if (alive) setError(String(e)); });
+    return () => { alive = false; };
+  }, [selectedId]);
+
+  function updateCourse<K extends keyof AcademyCourse>(key: K, value: AcademyCourse[K]) {
+    setCourse((current) => current ? { ...current, [key]: value } : current);
+  }
+  function updateDay(dayId: string, patch: Partial<AcademyDay>) {
+    setCourse((current) => current ? {
+      ...current, days: current.days.map((day) => day.id === dayId ? { ...day, ...patch } : day),
+    } : current);
+  }
+  async function createCourse(e: React.FormEvent) {
+    e.preventDefault();
+    if (!createDraft.title.trim()) return;
+    setSaving(true); setError("");
+    try {
+      const created = await api<AcademyCourse>("academy/courses", {
+        ...createDraft,
+        books: createDraft.books.split("\n").map((x) => x.trim()).filter(Boolean),
+      });
+      setCreateDraft(emptyCourseDraft);
+      setCreating(false);
+      await loadCourses();
+      setSelectedId(created.id);
+      setMessage("课程项目已保存为本地 Markdown 文件。");
+    } catch (e) { setError(String(e)); }
+    finally { setSaving(false); }
+  }
+  async function saveCourse() {
+    if (!course) return;
+    setSaving(true); setError("");
+    try {
+      const saved = await api<AcademyCourse>("academy/course", {
+        ...course, books: booksText.split("\n").map((x) => x.trim()).filter(Boolean),
+      });
+      setCourse(saved);
+      await loadCourses();
+      setMessage("已保存到本地工作区 · " + new Date(saved.updated_at).toLocaleString());
+    } catch (e) { setError(String(e)); }
+    finally { setSaving(false); }
+  }
+  async function addDay(e: React.FormEvent) {
+    e.preventDefault();
+    if (!course || !dayDraft.title.trim()) return;
+    const next: AcademyDay = {
+      id: newId(), number: Math.max(0, ...course.days.map((d) => d.number)) + 1,
+      title: dayDraft.title.trim(), topics: dayDraft.topics, reading: dayDraft.reading,
+      assignment: dayDraft.assignment, status: "planned", notes: "",
+    };
+    const updated = { ...course, days: [...course.days, next] };
+    setSaving(true); setError("");
+    try {
+      const saved = await api<AcademyCourse>("academy/course", updated);
+      setCourse(saved); await loadCourses();
+      setDayDraft({title:"",topics:"",reading:"",assignment:""});
+      setAddingDay(false); setMessage("已创建 Day " + next.number + "，并生成独立 Markdown 文件。");
+    } catch (e) { setError(String(e)); }
+    finally { setSaving(false); }
+  }
+  async function archiveCourse() {
+    if (!course || !confirm("将这个课程项目归档？文件不会删除。")) return;
+    setSaving(true);
+    try {
+      await api<AcademyCourse>("academy/archive", {id:course.id});
+      setSelectedId(""); await loadCourses(); setMessage("课程已归档，原始文件保留。");
+    } catch (e) { setError(String(e)); }
+    finally { setSaving(false); }
+  }
+
+  return (
+    <main className="academy-page">
+      <div className="academy-heading">
+        <div><div className="eyebrow">PLAN · ORGANIZE · LEARN</div><h1>课程学院</h1>
+          <p>把竞赛考纲、教材和每日学习任务组织成一门可持续推进的课程。</p></div>
+        <button className="welcome-action" onClick={() => {setCreating(true);setSelectedId("");setCourse(null);setError("");}}>＋ 新建学习项目</button>
+      </div>
+      {error && <div className="academy-alert" role="alert">{error}</div>}
+      {message && <div className="academy-message" role="status">{message}</div>}
+      <div className="academy-layout">
+        <aside className="course-rail">
+          <div className="course-rail-heading"><strong>MY COURSES</strong><span>{courses.length}</span></div>
+          {loading && <p className="academy-muted">正在读取本地课程…</p>}
+          {!loading && courses.length === 0 && <p className="academy-muted">还没有课程项目。创建第一门课程吧。</p>}
+          {courses.map((item) => (
+            <button key={item.id} className={"course-list-item " + (selectedId === item.id ? "selected" : "")}
+              onClick={() => {setCreating(false);setSelectedId(item.id);setMessage("");}}>
+              <span className="course-kind">{item.kind === "competition" ? "竞赛备考" : item.kind === "research" ? "研究项目" : item.kind === "self-study" ? "自主学习" : "课程"}</span>
+              <strong>{item.title}</strong>
+              <span className="course-list-meta">{item.day_count} 个学习日 · {item.completed_days} 天完成</span>
+              <span className="course-progress"><i style={{width: (item.day_count ? item.completed_days/item.day_count*100 : 0) + "%"}} /></span>
+            </button>
+          ))}
+        </aside>
+        <section className="academy-workspace">
+          {creating ? (
+            <form className="academy-form" onSubmit={createCourse}>
+              <div className="form-eyebrow">NEW LEARNING PROJECT</div>
+              <h2>建立一门新课程</h2>
+              <p className="academy-muted">先记录目标、基础和书目。教学大纲可以随后导入或由 AI 起草，再由你审核。</p>
+              <label>课程 / 竞赛名称<input autoFocus required value={createDraft.title} onChange={(e)=>setCreateDraft({...createDraft,title:e.target.value})} placeholder="例如：计算数学竞赛备考" /></label>
+              <div className="academy-form-grid">
+                <label>项目类型<select value={createDraft.kind} onChange={(e)=>setCreateDraft({...createDraft,kind:e.target.value as CourseKind})}>
+                  <option value="course">系统课程</option><option value="competition">竞赛备考</option><option value="self-study">自主学习</option><option value="research">研究项目</option>
+                </select></label>
+                <label>目标日期<input type="date" value={createDraft.target_date} onChange={(e)=>setCreateDraft({...createDraft,target_date:e.target.value})}/></label>
+                <label>每周学习小时<input value={createDraft.weekly_hours} onChange={(e)=>setCreateDraft({...createDraft,weekly_hours:e.target.value})} placeholder="6"/></label>
+                <label>每周学习天数<input value={createDraft.days_per_week} onChange={(e)=>setCreateDraft({...createDraft,days_per_week:e.target.value})} placeholder="5"/></label>
+              </div>
+              <label>目前的数学基础<textarea rows={2} value={createDraft.current_level} onChange={(e)=>setCreateDraft({...createDraft,current_level:e.target.value})} placeholder="例如：微积分、线性代数；尚未系统学习数值分析。"/></label>
+              <label>学习目标<textarea rows={3} value={createDraft.goal} onChange={(e)=>setCreateDraft({...createDraft,goal:e.target.value})} placeholder="希望最终能够掌握什么？准备参加什么考试？"/></label>
+              <label>推荐教材 / 书目（一行一本）<textarea rows={3} value={createDraft.books} onChange={(e)=>setCreateDraft({...createDraft,books:e.target.value})} placeholder="Numerical Analysis — Burden & Faires&#10;..."/></label>
+              <label>考纲 / 初始大纲<textarea rows={5} value={createDraft.overview} onChange={(e)=>setCreateDraft({...createDraft,overview:e.target.value})} placeholder="可以先粘贴考纲、课程范围或你已经整理好的大纲 Markdown。"/></label>
+              <div className="academy-form-actions"><button type="button" className="quiet-button" onClick={()=>setCreating(false)}>取消</button><button className="welcome-action" disabled={saving}>{saving ? "保存中…" : "创建本地课程 →"}</button></div>
+            </form>
+          ) : course ? (
+            <div className="course-editor">
+              <div className="course-editor-top">
+                <div><div className="form-eyebrow">COURSE FILE · MARKDOWN</div><h2>{course.title}</h2><p className="academy-muted">创建于 {new Date(course.created_at).toLocaleDateString()} · 修改于 {new Date(course.updated_at).toLocaleDateString()}</p></div>
+                <div className="course-editor-actions"><button className="quiet-button" onClick={archiveCourse} disabled={saving}>归档</button><button className="welcome-action" onClick={saveCourse} disabled={saving}>{saving ? "保存中…" : "保存课程"}</button></div>
+              </div>
+              <div className="course-edit-grid">
+                <label>课程名称<input value={course.title} onChange={(e)=>updateCourse("title",e.target.value)}/></label>
+                <label>项目状态<select value={course.status} onChange={(e)=>updateCourse("status",e.target.value)}><option value="planning">规划中</option><option value="active">进行中</option><option value="paused">暂停</option><option value="completed">已完成</option><option value="archived">已归档</option></select></label>
+                <label>目标日期<input type="date" value={course.target_date} onChange={(e)=>updateCourse("target_date",e.target.value)}/></label>
+                <label>每周学习小时<input value={course.weekly_hours} onChange={(e)=>updateCourse("weekly_hours",e.target.value)}/></label>
+                <label>每周学习天数<input value={course.days_per_week} onChange={(e)=>updateCourse("days_per_week",e.target.value)}/></label>
+                <label className="wide-field">当前基础<textarea rows={2} value={course.current_level} onChange={(e)=>updateCourse("current_level",e.target.value)}/></label>
+                <label className="wide-field">学习目标<textarea rows={3} value={course.goal} onChange={(e)=>updateCourse("goal",e.target.value)}/></label>
+                <label className="wide-field">推荐教材 / 书目（一行一本）<textarea rows={3} value={booksText} onChange={(e)=>setBooksText(e.target.value)}/></label>
+                <label className="wide-field">考纲与课程大纲（Markdown）<textarea className="syllabus-editor" rows={9} value={course.overview} onChange={(e)=>updateCourse("overview",e.target.value)} placeholder="# Syllabus&#10;&#10;在这里整理考纲、章节安排和阶段目标。"/></label>
+              </div>
+              <div className="daily-heading"><div><div className="form-eyebrow">DAILY CURRICULUM</div><h3>逐日学习计划 <span>{course.days.length}</span></h3></div><button className="quiet-button" onClick={()=>setAddingDay((v)=>!v)}>{addingDay ? "收起" : "＋ 添加学习日"}</button></div>
+              {addingDay && <form className="day-create-form" onSubmit={addDay}>
+                <label>学习日标题<input required autoFocus value={dayDraft.title} onChange={(e)=>setDayDraft({...dayDraft,title:e.target.value})} placeholder="例如：Newton 插值多项式"/></label>
+                <label>知识点<textarea rows={2} value={dayDraft.topics} onChange={(e)=>setDayDraft({...dayDraft,topics:e.target.value})} placeholder="今天要学习的定义、定理、方法…"/></label>
+                <label>教材阅读<textarea rows={2} value={dayDraft.reading} onChange={(e)=>setDayDraft({...dayDraft,reading:e.target.value})} placeholder="书名、章节、页码和阅读目标…"/></label>
+                <label>Assignment<textarea rows={3} value={dayDraft.assignment} onChange={(e)=>setDayDraft({...dayDraft,assignment:e.target.value})} placeholder="证明题、计算题、编程题或建模任务…"/></label>
+                <button className="welcome-action" disabled={saving}>{saving ? "正在创建…" : "创建学习日"}</button>
+              </form>}
+              {course.days.length === 0 && <div className="academy-empty"><strong>课程大纲已经有位置了。</strong><p>添加第一个学习日，将知识点、教材阅读和作业放在同一个单元里。</p></div>}
+              <div className="daily-list">{course.days.map((day)=>(
+                <details className="daily-card" key={day.id}>
+                  <summary><span className="day-number">{String(day.number).padStart(2,"0")}</span><span className="day-title">{day.title}</span><span className={"day-status status-"+day.status}>{dayStatusLabels[day.status]}</span></summary>
+                  <div className="daily-fields">
+                    <label>标题<input value={day.title} onChange={(e)=>updateDay(day.id,{title:e.target.value})}/></label>
+                    <label>状态<select value={day.status} onChange={(e)=>updateDay(day.id,{status:e.target.value as DayStatus})}>{Object.entries(dayStatusLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+                    <label className="wide-field">知识点<textarea rows={2} value={day.topics} onChange={(e)=>updateDay(day.id,{topics:e.target.value})}/></label>
+                    <label className="wide-field">教材阅读<textarea rows={2} value={day.reading} onChange={(e)=>updateDay(day.id,{reading:e.target.value})}/></label>
+                    <label className="wide-field">Assignment<textarea rows={3} value={day.assignment} onChange={(e)=>updateDay(day.id,{assignment:e.target.value})}/></label>
+                    <label className="wide-field">个人学习记录<textarea rows={3} value={day.notes} onChange={(e)=>updateDay(day.id,{notes:e.target.value})}/></label>
+                  </div>
+                </details>
+              ))}</div>
+              <div className="academy-bottom-save"><span>每日单元会分别保存为独立 Markdown 文件，可在 Obsidian 中打开。</span><button className="welcome-action" onClick={saveCourse} disabled={saving}>{saving ? "保存中…" : "保存所有修改"}</button></div>
+            </div>
+          ) : (
+            <div className="academy-empty large-empty">
+              <div className="placeholder-icon">▤</div><h2>{courses.length ? "选择一门课程继续学习" : "建立你的第一门数学课程"}</h2>
+              <p>{courses.length ? "从左侧课程列表打开项目，继续调整考纲、书目和每日学习计划。" : "把竞赛考纲、推荐书目和自己的学习目标放进一个长期可维护的课程项目。"}</p>
+              <button className="welcome-action" onClick={()=>setCreating(true)}>＋ 新建学习项目</button>
+            </div>
+          )}
+        </section>
+      </div>
+      <p className="academy-storage-note">LOCAL MARKDOWN STORAGE · .mathnb/academy/courses/ · AI syllabus generation is the next integration step.</p>
+    </main>
+  );
+}
+
 type SectionId = "home" | "academy" | "classroom" | "notebook" | "laboratory" | "library" | "review" | "journal";
 const sections: { id: SectionId; label: string; en: string; icon: string }[] = [
   { id: "home", label: "学习首页", en: "Overview", icon: "⌂" },
@@ -688,7 +916,7 @@ function App() {
             <span className="topbar-date">MATHEMATICS · LEARNING · RESEARCH</span>
           </div>
         </div>
-        {active === "notebook" ? <DocumentEditor /> : active === "home" ? (
+        {active === "notebook" ? <DocumentEditor /> : active === "academy" ? <Academy /> : active === "home" ? (
           <main className="dashboard-page">
             <section className="welcome-panel">
               <div>
