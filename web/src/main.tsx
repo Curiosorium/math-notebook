@@ -1031,6 +1031,8 @@ function StudyWorkbench({ onOpenAcademy, onOpenNotebook }: { onOpenAcademy: () =
       ]);
       if(!alive)return;
       setCourses(rows.filter((row)=>row.status!=="archived"));
+      const firstCourse=rows.find((row)=>row.status==="active")||rows.find((row)=>row.status!=="archived");
+      if(firstCourse)setCourseId(firstCourse.id);
       setProject(doc);
       const textBlock = doc.blocks.find((block)=>block.type==="text"&&block.kind==="study-note");
       setNote(textBlock?.body || "");
