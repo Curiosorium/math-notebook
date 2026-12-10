@@ -109,9 +109,12 @@ class AcademyService:
         status = day.get("status", "planned")
         if status not in ("planned", "learning", "submitted", "completed", "review"):
             raise ValueError("Invalid daily unit status")
+        number = int(day.get("number", index + 1))
+        if number < 1 or number > 9999:
+            raise ValueError("Daily unit number must be between 1 and 9999")
         return {
             "id": day_id,
-            "number": int(day.get("number", index + 1)),
+            "number": number,
             "title": _text(day.get("title", f"Day {index + 1}"), "day title", 200),
             "topics": _text(day.get("topics", ""), "topics", 5000),
             "reading": _text(day.get("reading", ""), "reading", 5000),
@@ -125,6 +128,8 @@ class AcademyService:
         days = []
         for item in metadata.get("days", []):
             day_path = course_dir / "daily" / f"day-{int(item['number']):03d}-{item['id']}.md"
+            if not COURSE_ID.fullmatch(str(item.get("id", ""))):
+                raise ValueError("Invalid daily unit reference")
             day_meta, day_body = _parse_markdown(day_path)
             days.append({**day_meta, "notes": day_body})
         return {**metadata, "overview": body, "days": days}
@@ -240,9 +245,11 @@ class AcademyService:
                 if len({d["id"] for d in normalized}) != len(normalized):
                     raise ValueError("Daily unit ids must be unique")
                 previous = {d["id"]: d for d in self._read_course(directory)["days"]}
+                if len({d["number"] for d in normalized}) != len(normalized):
+                    raise ValueError("Daily unit numbers must be unique")
                 for day in normalized:
-                    if day["id"] in previous and "notes" not in (payload.get("days", [{}])[0] if payload.get("days") else {}):
-                        pass
+                    if not day["notes"] and day["id"] in previous:
+                        day["notes"] = previous[day["id"]]["notes"]
                     day_path = directory / "daily" / f"day-{day['number']:03d}-{day['id']}.md"
                     day_meta = {k: v for k, v in day.items() if k != "notes"}
                     self._atomic_write(day_path, _frontmatter(day_meta, day["notes"] or f"# Day {day['number']} — {day['title']}"))
