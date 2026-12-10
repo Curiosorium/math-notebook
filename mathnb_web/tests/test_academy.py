@@ -81,7 +81,7 @@ class TestAcademyService(unittest.TestCase):
 
     def test_import_syllabus_preserves_original_and_returns_reviewable_outline(self):
         course = self.create()
-        source = "第一章 数学分析\\n1. 极限与连续\\n2. 微分中值定理\\n第二章 线性代数\\n- 矩阵"
+        source = "第一章 数学分析\n1. 极限与连续\n2. 微分中值定理\n第二章 线性代数\n- 矩阵"
         result = self.service.import_syllabus(course["id"], source)
         self.assertEqual(result["section_count"], 2)
         self.assertEqual(result["topic_count"], 3)
