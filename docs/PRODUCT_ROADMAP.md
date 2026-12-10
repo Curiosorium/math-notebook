@@ -43,11 +43,19 @@ AI Assistant 作为可呼出的上下文面板贯穿各模块，不是孤立的�
 
 ### Phase 02 — Local Workspace & Academy
 
-- 设计本地工作区根目录与项目目录结构。
-- 课程、考纲、书目和逐日学习单元使用 Markdown 文件保存。
-- SQLite 仅作为可重建索引。
-- 建立课程创建、AI 大纲草稿、人工审核、版本化和进度管理。
-- 与 Obsidian 使用普通 Markdown、相对路径、LaTeX 和可选 wikilinks 兼容。
+**已在 `workbench/phase-02-academy` 开始实现：**
+- Academy 课程服务将课程写入当前项目目录下的 `.mathnb/academy/courses/`。
+- 每门课程有独立 `course.md`，每日学习单元有独立 Markdown 文件。
+- 课程创建、读取、更新、归档 API 已加入，并沿用工作台访问认证。
+- Academy 页面支持创建课程/竞赛项目、编辑学习目标与书目、维护大纲、添加逐日单元和更新状态。
+- 归档不删除原始文件；文件可在 Obsidian 中直接打开。
+- 已添加服务层与 HTTP 层测试，并加入 GitHub Actions 前后端 CI。
+
+**仍待完成：**
+- 用户可选择的独立工作区根目录（当前课程数据位于启动时指定的项目根目录内）。
+- 文件监视与 Obsidian 外部编辑冲突处理。
+- AI 大纲生成、考纲解析和书目内容映射。
+- 大纲版本审核、拖动排序与课程日历视图。
 
 ### Phase 03 — Classroom, Handwriting & Review
 
