@@ -892,8 +892,8 @@ function Academy() {
 }
 
 
-function Classroom({ onOpenNotebook }: { onOpenNotebook: () => void }) {
-  const [courses, setCourses] = useState<Array<{id:string;title:string;kind:string;day_count:number}>>([]);
+function Classroom({ onOpenNotebook, onOpenAcademy }: { onOpenNotebook: () => void; onOpenAcademy: () => void }) {
+  const [courses, setCourses] = useState<Array<{id:string;title:string;kind:string;status:string;day_count:number}>>([]);
   const [courseId, setCourseId] = useState("");
   const [course, setCourse] = useState<AcademyCourse | null>(null);
   const [dayId, setDayId] = useState("");
@@ -907,7 +907,7 @@ function Classroom({ onOpenNotebook }: { onOpenNotebook: () => void }) {
     let alive = true;
     api<typeof courses>("academy/courses").then((rows) => {
       if (!alive) return;
-      const activeRows = rows.filter((row) => row.kind !== "archived");
+      const activeRows = rows.filter((row) => row.status !== "archived");
       setCourses(activeRows);
       if (!courseId && activeRows.length) setCourseId(activeRows[0].id);
       setLoading(false);
@@ -955,7 +955,7 @@ function Classroom({ onOpenNotebook }: { onOpenNotebook: () => void }) {
       {error && <div className="academy-alert" role="alert">{error}</div>}
       {message && <div className="academy-message" role="status">{message}</div>}
       {loading ? <div className="academy-empty">正在读取课程…</div> : courses.length === 0 ? (
-        <div className="academy-empty large-empty"><div className="placeholder-icon">◫</div><h2>先建立一门课程</h2><p>每日课堂会读取课程学院中的逐日学习计划。</p><button className="welcome-action" onClick={()=>window.dispatchEvent(new CustomEvent("mathnb:navigate",{detail:"academy"}))}>前往课程学院</button></div>
+        <div className="academy-empty large-empty"><div className="placeholder-icon">◫</div><h2>先建立一门课程</h2><p>每日课堂会读取课程学院中的逐日学习计划。</p><button className="welcome-action" onClick={onOpenAcademy}>前往课程学院</button></div>
       ) : (
         <div className="classroom-layout">
           <aside className="classroom-course-select">
@@ -1041,7 +1041,7 @@ function App() {
             <span className="topbar-date">MATHEMATICS · LEARNING · RESEARCH</span>
           </div>
         </div>
-        {active === "notebook" ? <DocumentEditor /> : active === "academy" ? <Academy /> : active === "classroom" ? <Classroom onOpenNotebook={() => setActive("notebook")} /> : active === "home" ? (
+        {active === "notebook" ? <DocumentEditor /> : active === "academy" ? <Academy /> : active === "classroom" ? <Classroom onOpenNotebook={() => setActive("notebook")} onOpenAcademy={() => setActive("academy")} /> : active === "home" ? (
           <main className="dashboard-page">
             <section className="welcome-panel">
               <div>
