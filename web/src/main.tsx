@@ -891,6 +891,95 @@ function Academy() {
   );
 }
 
+
+function Classroom({ onOpenNotebook }: { onOpenNotebook: () => void }) {
+  const [courses, setCourses] = useState<Array<{id:string;title:string;kind:string;day_count:number}>>([]);
+  const [courseId, setCourseId] = useState("");
+  const [course, setCourse] = useState<AcademyCourse | null>(null);
+  const [dayId, setDayId] = useState("");
+  const [notes, setNotes] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    let alive = true;
+    api<typeof courses>("academy/courses").then((rows) => {
+      if (!alive) return;
+      const activeRows = rows.filter((row) => row.kind !== "archived");
+      setCourses(activeRows);
+      if (!courseId && activeRows.length) setCourseId(activeRows[0].id);
+      setLoading(false);
+    }).catch((e) => { if (alive) {setError(String(e));setLoading(false);} });
+    return () => { alive = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!courseId) {setCourse(null);return;}
+    let alive = true;
+    api<AcademyCourse>("academy/course?id=" + encodeURIComponent(courseId)).then((data) => {
+      if (!alive) return;
+      setCourse(data);
+      const nextDay = data.days.find((day) => day.status === "learning") || data.days.find((day) => day.status === "planned") || data.days[0];
+      setDayId(nextDay?.id || "");
+      setNotes(nextDay?.notes || "");
+      setError("");
+    }).catch((e) => {if (alive) setError(String(e));});
+    return () => {alive = false;};
+  }, [courseId]);
+
+  const selectedDay = course?.days.find((day) => day.id === dayId) || null;
+  useEffect(() => { setNotes(selectedDay?.notes || ""); }, [dayId, course?.id]);
+
+  async function saveDay(patch: Partial<AcademyDay>) {
+    if (!course || !selectedDay) return;
+    const updatedDays = course.days.map((day) => day.id === selectedDay.id ? {...day,...patch} : day);
+    setSaving(true);setError("");setMessage("");
+    try {
+      const saved = await api<AcademyCourse>("academy/course", {id:course.id,days:updatedDays});
+      setCourse(saved);
+      const savedDay = saved.days.find((day)=>day.id===selectedDay.id);
+      setNotes(savedDay?.notes || "");
+      setMessage("学习记录已保存到本地 Markdown。");
+    } catch(e) {setError(String(e));}
+    finally {setSaving(false);}
+  }
+
+  return (
+    <main className="classroom-page">
+      <div className="academy-heading">
+        <div><div className="eyebrow">TODAY · FOCUS · REFLECT</div><h1>每日课堂</h1><p>把当天的知识点、教材阅读、作业和学习记录放在一个连续的学习界面。</p></div>
+        <button className="quiet-button" onClick={onOpenNotebook}>打开数学笔记本 ↗</button>
+      </div>
+      {error && <div className="academy-alert" role="alert">{error}</div>}
+      {message && <div className="academy-message" role="status">{message}</div>}
+      {loading ? <div className="academy-empty">正在读取课程…</div> : courses.length === 0 ? (
+        <div className="academy-empty large-empty"><div className="placeholder-icon">◫</div><h2>先建立一门课程</h2><p>每日课堂会读取课程学院中的逐日学习计划。</p><button className="welcome-action" onClick={()=>window.dispatchEvent(new CustomEvent("mathnb:navigate",{detail:"academy"}))}>前往课程学院</button></div>
+      ) : (
+        <div className="classroom-layout">
+          <aside className="classroom-course-select">
+            <label>当前课程<select value={courseId} onChange={(e)=>setCourseId(e.target.value)}>{courses.map((item)=><option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+            <div className="classroom-day-list"><div className="course-rail-heading"><strong>DAILY PLAN</strong><span>{course?.days.length || 0}</span></div>
+              {course?.days.map((day)=><button key={day.id} className={"classroom-day-item "+(dayId===day.id?"selected":"")} onClick={()=>setDayId(day.id)}><span className="day-number">{String(day.number).padStart(2,"0")}</span><span><strong>{day.title}</strong><small>{dayStatusLabels[day.status]}</small></span></button>)}
+              {course && course.days.length===0 && <p className="academy-muted">这门课程还没有学习日，请先在课程学院中添加。</p>}
+            </div>
+          </aside>
+          <section className="classroom-content">
+            {!course || !selectedDay ? <div className="academy-empty large-empty"><h2>还没有可学习的单元</h2><p>先在课程学院添加 Day 001。</p></div> : <>
+              <div className="classroom-title-row"><div><div className="form-eyebrow">{course.title.toUpperCase()} · DAY {String(selectedDay.number).padStart(3,"0")}</div><h2>{selectedDay.title}</h2></div><span className={"day-status status-"+selectedDay.status}>{dayStatusLabels[selectedDay.status]}</span></div>
+              <section className="classroom-section"><div className="classroom-section-label">01 · LEARNING OBJECTIVES</div><h3>今天要学什么</h3><p>{selectedDay.topics || "尚未填写知识点。请在课程学院中补充今天的学习目标。"}</p></section>
+              <section className="classroom-section"><div className="classroom-section-label">02 · READING</div><h3>教材阅读</h3><p>{selectedDay.reading || "尚未指定教材章节与页码。"}</p></section>
+              <section className="classroom-section"><div className="classroom-section-label">03 · ASSIGNMENT</div><h3>今日作业</h3><div className="assignment-copy">{selectedDay.assignment || "尚未布置作业。"}</div><button className="quiet-button" onClick={onOpenNotebook}>打开数学笔记本完成作业 →</button></section>
+              <section className="classroom-section classroom-notes"><div className="classroom-section-label">04 · LEARNING JOURNAL</div><h3>我的学习记录</h3><textarea rows={8} value={notes} onChange={(e)=>setNotes(e.target.value)} placeholder="记录今天理解的定义、证明思路、卡住的问题，以及需要向 AI 提问的内容…"/><div className="classroom-actions"><button className="quiet-button" onClick={()=>saveDay({notes})} disabled={saving}>{saving?"保存中…":"保存学习记录"}</button><button className="welcome-action" onClick={()=>saveDay({notes,status:"completed"})} disabled={saving}>{saving?"保存中…":"标记今天已完成"}</button></div></section>
+            </>}
+          </section>
+        </div>
+      )}
+    </main>
+  );
+}
+
 type SectionId = "home" | "academy" | "classroom" | "notebook" | "laboratory" | "library" | "review" | "journal";
 const sections: { id: SectionId; label: string; en: string; icon: string }[] = [
   { id: "home", label: "学习首页", en: "Overview", icon: "⌂" },
@@ -952,7 +1041,7 @@ function App() {
             <span className="topbar-date">MATHEMATICS · LEARNING · RESEARCH</span>
           </div>
         </div>
-        {active === "notebook" ? <DocumentEditor /> : active === "academy" ? <Academy /> : active === "home" ? (
+        {active === "notebook" ? <DocumentEditor /> : active === "academy" ? <Academy /> : active === "classroom" ? <Classroom onOpenNotebook={() => setActive("notebook")} /> : active === "home" ? (
           <main className="dashboard-page">
             <section className="welcome-panel">
               <div>
