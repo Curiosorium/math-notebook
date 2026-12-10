@@ -776,7 +776,7 @@ function Academy() {
   }
   function appendParsedSyllabus() {
     if (!course || !syllabusResult) return;
-    const heading = "\\n\\n# Imported exam syllabus\\n\\n";
+    const heading = "\n\n# Imported exam syllabus\n\n";
     updateCourse("overview", (course.overview.trim() ? course.overview.trim() + heading : "") + syllabusResult.markdown);
     setMessage("结构化考纲已加入编辑区；请检查后点击保存课程。");
   }
@@ -845,7 +845,7 @@ function Academy() {
               </div>
               <section className="syllabus-import">
                 <div className="syllabus-import-heading"><div><div className="form-eyebrow">SOURCE IMPORT · REVIEW REQUIRED</div><h3>导入考试大纲</h3><p>粘贴考纲文本。系统会保留原文，并按章节标题和列表结构提取知识条目；不会自动补写缺失内容。</p></div><span className="source-stamp">ORIGINAL KEPT</span></div>
-                <label>考纲原文<textarea rows={6} value={syllabusText} onChange={(e)=>{setSyllabusText(e.target.value);setSyllabusResult(null);}} placeholder={"例如：\\n第一章 数学分析\\n1. 极限与连续\\n2. 微分中值定理\\n第二章 线性代数\\n1. 矩阵与线性方程组"}/></label>
+                <label>考纲原文<textarea rows={6} value={syllabusText} onChange={(e)=>{setSyllabusText(e.target.value);setSyllabusResult(null);}} placeholder={"例如：\n第一章 数学分析\n1. 极限与连续\n2. 微分中值定理\n第二章 线性代数\n1. 矩阵与线性方程组"}/></label>
                 <div className="syllabus-import-actions"><button className="quiet-button" onClick={importSyllabus} disabled={importingSyllabus || !syllabusText.trim()}>{importingSyllabus ? "正在归档与解析…" : "保存原文并解析"}</button>{syllabusResult && <button className="welcome-action" onClick={appendParsedSyllabus}>加入课程大纲</button>}</div>
                 {syllabusResult && <div className="syllabus-preview">
                   <div className="syllabus-preview-meta"><strong>解析预览</strong><span>{syllabusResult.section_count} 个章节 · {syllabusResult.topic_count} 个条目</span></div>
