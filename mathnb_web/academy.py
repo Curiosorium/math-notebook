@@ -81,7 +81,7 @@ class AcademyService:
             raise ValueError("Invalid course id")
         path = self.root / course_id
         resolved = path.resolve()
-        if self.root not in resolved.parents:
+        if resolved.parent != self.root:
             raise ValueError("Course path escapes Academy")
         return path
 
@@ -129,6 +129,9 @@ class AcademyService:
             raise ValueError("Invalid course file location")
         metadata, body = _parse_markdown(course_file)
         days = []
+        daily_dir = course_dir / "daily"
+        if daily_dir.is_symlink() or (daily_dir.exists() and daily_dir.resolve().parent != course_dir.resolve()):
+            raise ValueError("Invalid daily directory")
         for item in metadata.get("days", []):
             if not isinstance(item, dict) or not COURSE_ID.fullmatch(str(item.get("id", ""))):
                 raise ValueError("Invalid daily unit reference")
@@ -136,7 +139,7 @@ class AcademyService:
             if number < 1 or number > 9999:
                 raise ValueError("Invalid daily unit number")
             day_path = course_dir / "daily" / f"day-{number:03d}-{item['id']}.md"
-            if course_dir.resolve() not in day_path.resolve().parents:
+            if course_dir.resolve() not in day_path.resolve().parents or day_path.is_symlink():
                 raise ValueError("Daily unit path escapes its course")
             day_meta, day_body = _parse_markdown(day_path)
             days.append({**day_meta, "notes": day_body})
@@ -146,7 +149,7 @@ class AcademyService:
         with self._transaction():
             courses = []
             for directory in sorted(self.root.iterdir()):
-                if not directory.is_dir() or not COURSE_ID.fullmatch(directory.name):
+                if directory.is_symlink() or not directory.is_dir() or not COURSE_ID.fullmatch(directory.name):
                     continue
                 path = directory / "course.md"
                 if not path.is_file():
@@ -174,7 +177,7 @@ class AcademyService:
     def create_course(self, payload: dict):
         if not isinstance(payload, dict):
             raise TypeError("Course payload must be an object")
-        title = _text(payload.get("title", ""), "title", 200)
+        title = _text(payload.get("title", ""), "title", 200).replace("\\n", " ").replace("\\r", " ")
         if not title:
             raise ValueError("Please enter a course title")
         kind = payload.get("kind", "course")
@@ -230,6 +233,8 @@ class AcademyService:
             for key, (limit, expected) in allowed.items():
                 if key in payload:
                     value = _text(payload[key], key, limit)
+                    if key == "title":
+                        value = value.replace("\\n", " ").replace("\\r", " ")
                     if key == "title" and not value:
                         raise ValueError("Course title cannot be empty")
                     if key == "overview":
@@ -246,6 +251,10 @@ class AcademyService:
                     raise ValueError("Invalid course status")
                 metadata["status"] = payload["status"]
             if "days" in payload:
+                daily_dir = directory / "daily"
+                daily_dir.mkdir(parents=True, exist_ok=True)
+                if daily_dir.is_symlink() or daily_dir.resolve().parent != directory.resolve():
+                    raise ValueError("Invalid daily directory")
                 days = payload["days"]
                 if not isinstance(days, list) or len(days) > 500:
                     raise ValueError("Days must be a list of at most 500 entries")
