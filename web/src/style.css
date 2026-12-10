@@ -640,7 +640,7 @@ body { background: var(--paper); color: var(--ink); }
 .classroom-section p,.assignment-copy { margin:0; color:#68776b; font-size:12px; line-height:1.9; white-space:pre-wrap; }
 .classroom-section > .quiet-button { margin-top:12px; }
 .classroom-notes { border-bottom:0; }
-.classroom-notes textarea { width:100%; padding:12px; border:1px solid #e2e6dd; border-radius:7px; background:#fff; color:#34483a; font:12px/1.8 inherit; resize:vertical; }
+.classroom-notes textarea { width:100%; padding:12px; border:1px solid #e2e6dd; border-radius:7px; background:#fff; color:#34483a; font:inherit; font-size:12px; line-height:1.8; resize:vertical; }
 .classroom-notes textarea:focus { outline:none; border-color:#91ad93; box-shadow:0 0 0 3px #eaf0e9; }
 .classroom-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:9px; margin-top:12px; }
 @media(max-width:950px) { .classroom-page { padding:22px 18px 35px; } .classroom-layout { grid-template-columns:225px minmax(0,1fr); } .classroom-content { padding:21px; } }
