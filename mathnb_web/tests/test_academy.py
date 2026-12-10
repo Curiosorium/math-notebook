@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from unittest.mock import Mock, patch
 from pathlib import Path
 
 from mathnb_web.academy import AcademyService
@@ -91,6 +92,36 @@ class TestAcademyService(unittest.TestCase):
         self.assertIn(source, source_path.read_text(encoding="utf-8"))
         saved = self.service.get_course(course["id"])
         self.assertEqual(saved["syllabus_sources"][0]["path"], result["source"])
+
+    def test_pdf_import_extracts_text_and_preserves_original_pdf(self):
+        course = self.create()
+        pdf_bytes = b"%PDF-1.4\\nmock-pdf-content"
+        with patch("mathnb_web.academy.PdfReader") as reader:
+            reader.return_value.is_encrypted = False
+            reader.return_value.pages = [
+                Mock(extract_text=Mock(return_value="第一章 代数\\n1. 群")),
+                Mock(extract_text=Mock(return_value="第二章 分析\\n1. 极限")),
+            ]
+            result = self.service.import_syllabus_pdf(course["id"], pdf_bytes)
+        self.assertEqual(result["page_count"], 2)
+        self.assertEqual(result["section_count"], 2)
+        self.assertEqual(result["topic_count"], 2)
+        pdf_path = self.root / ".mathnb" / "academy" / "courses" / course["id"] / result["pdf_source"]
+        self.assertEqual(pdf_path.read_bytes(), pdf_bytes)
+        text_path = self.root / ".mathnb" / "academy" / "courses" / course["id"] / result["source"]
+        self.assertIn("第一章 代数", text_path.read_text(encoding="utf-8"))
+        saved = self.service.get_course(course["id"])
+        self.assertEqual(saved["syllabus_sources"][0]["page_count"], 2)
+
+    def test_pdf_import_rejects_scanned_or_invalid_pdf(self):
+        course = self.create()
+        with self.assertRaises(ValueError):
+            self.service.import_syllabus_pdf(course["id"], b"not a PDF")
+        with patch("mathnb_web.academy.PdfReader") as reader:
+            reader.return_value.is_encrypted = False
+            reader.return_value.pages = [Mock(extract_text=Mock(return_value=""))]
+            with self.assertRaisesRegex(ValueError, "OCR"):
+                self.service.import_syllabus_pdf(course["id"], b"%PDF-1.4\\nmock")
 
     def test_archive_does_not_delete_course_files(self):
         course = self.create()
