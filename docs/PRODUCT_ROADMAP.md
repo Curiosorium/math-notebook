@@ -13,7 +13,7 @@
 
 ## 导航信息架构
 
-1. Home — 今日任务、继续学习、当前本地项目概况。
+1. Home — 今日任务、继续学习、当前本地项目概况。\n2. Workbench — 三栏学习工作台：Markdown/LaTeX 笔记、今日课程与手写作业、上下文助教和教材联动。
 2. Academy — 学科、课程/竞赛项目、考纲、书目、逐日大纲。
 3. Classroom — 每日教学、教材阅读任务、作业和学习总结。
 4. Notebook — 用户自己的数学笔记、证明、定义、公式和错题。
@@ -72,14 +72,14 @@ AI Assistant 作为可呼出的上下文面板贯穿各模块，不是孤立的�
 - AI 批改输出结构化反馈；不修改原始笔迹。
 - 错题与知识点关联，形成复习队列。
 
-### Phase 04 — Embedded Laboratory
+### Phase 04 — Handwriting Submission & Review\n\n- 手写作业支持分页、纸张模板、自动本地保存和不可变提交版本。\n- 教学讲义与个人笔记分离。\n- AI 批改输出结构化反馈；不修改原始笔迹。\n- 错题与知识点关联，形成复习队列。\n\n### Phase 05 — Embedded Laboratory
 
 - 首选复用现有 marimo worker。
 - 在每日作业中嵌入 Python 单元、输出、图表和实验记录。
 - 代码、运行输出、依赖环境和文字结论可一起提交。
 - 加强执行隔离、超时、输出限制和工作区访问边界。
 
-### Phase 05 — Library, AI Reading & Math Journal
+### Phase 06 — Library, AI Reading & Math Journal
 
 - 教材阅读位置、书目元数据和引用可持久化。
 - 选区术语解释、段落导读、证明拆解和公式解释。
@@ -87,7 +87,7 @@ AI Assistant 作为可呼出的上下文面板贯穿各模块，不是孤立的�
 - 数学周报经过来源核验后保存为本地 Markdown，再按设置发送邮件。
 - 发送使用唯一期刊 ID 和状态记录，支持失败重试且避免重复发送。
 
-### Phase 06 — Integration & Reliability
+### Phase 07 — Integration & Reliability
 
 - 全局搜索和反向关联。
 - 文件监视、外部编辑检测、冲突副本。
