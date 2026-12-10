@@ -627,10 +627,11 @@ function DocumentEditor() {
   );
 }
 
-type SectionId = "home" | "academy" | "notebook" | "laboratory" | "library" | "review" | "journal";
+type SectionId = "home" | "academy" | "classroom" | "notebook" | "laboratory" | "library" | "review" | "journal";
 const sections: { id: SectionId; label: string; en: string; icon: string }[] = [
   { id: "home", label: "学习首页", en: "Overview", icon: "⌂" },
   { id: "academy", label: "课程学院", en: "Academy", icon: "▤" },
+  { id: "classroom", label: "每日课堂", en: "Classroom", icon: "◫" },
   { id: "notebook", label: "数学笔记", en: "Notebook", icon: "✎" },
   { id: "laboratory", label: "计算实验室", en: "Laboratory", icon: "⌘" },
   { id: "library", label: "教材与文献", en: "Library", icon: "▥" },
@@ -654,7 +655,7 @@ function App() {
       });
     }).catch((error) => { if (alive) setSummaryError(String(error)); });
     return () => { alive = false; };
-  }, []);
+  }, [active]);
   const activeSection = sections.find((item) => item.id === active) || sections[0];
   return (
     <div className="app-shell">
