@@ -79,6 +79,19 @@ class TestAcademyService(unittest.TestCase):
         self.assertEqual(updated["days"][0]["notes"], "My own notes")
         self.assertEqual(updated["title"], "Numerical Analysis — revised")
 
+    def test_import_syllabus_preserves_original_and_returns_reviewable_outline(self):
+        course = self.create()
+        source = "第一章 数学分析\\n1. 极限与连续\\n2. 微分中值定理\\n第二章 线性代数\\n- 矩阵"
+        result = self.service.import_syllabus(course["id"], source)
+        self.assertEqual(result["section_count"], 2)
+        self.assertEqual(result["topic_count"], 3)
+        self.assertIn("极限与连续", result["markdown"])
+        source_path = self.root / ".mathnb" / "academy" / "courses" / course["id"] / result["source"]
+        self.assertTrue(source_path.is_file())
+        self.assertIn(source, source_path.read_text(encoding="utf-8"))
+        saved = self.service.get_course(course["id"])
+        self.assertEqual(saved["syllabus_sources"][0]["path"], result["source"])
+
     def test_archive_does_not_delete_course_files(self):
         course = self.create()
         archived = self.service.archive_course(course["id"])
