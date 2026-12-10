@@ -95,12 +95,12 @@ class TestAcademyService(unittest.TestCase):
 
     def test_pdf_import_extracts_text_and_preserves_original_pdf(self):
         course = self.create()
-        pdf_bytes = b"%PDF-1.4\\nmock-pdf-content"
+        pdf_bytes = b"%PDF-1.4\nmock-pdf-content"
         with patch("mathnb_web.academy.PdfReader") as reader:
             reader.return_value.is_encrypted = False
             reader.return_value.pages = [
-                Mock(extract_text=Mock(return_value="第一章 代数\\n1. 群")),
-                Mock(extract_text=Mock(return_value="第二章 分析\\n1. 极限")),
+                Mock(extract_text=Mock(return_value="第一章 代数\n1. 群")),
+                Mock(extract_text=Mock(return_value="第二章 分析\n1. 极限")),
             ]
             result = self.service.import_syllabus_pdf(course["id"], pdf_bytes)
         self.assertEqual(result["page_count"], 2)
@@ -121,7 +121,7 @@ class TestAcademyService(unittest.TestCase):
             reader.return_value.is_encrypted = False
             reader.return_value.pages = [Mock(extract_text=Mock(return_value=""))]
             with self.assertRaisesRegex(ValueError, "OCR"):
-                self.service.import_syllabus_pdf(course["id"], b"%PDF-1.4\\nmock")
+                self.service.import_syllabus_pdf(course["id"], b"%PDF-1.4\nmock")
 
     def test_archive_does_not_delete_course_files(self):
         course = self.create()
