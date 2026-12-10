@@ -642,7 +642,8 @@ type AcademyCourse = {
 };
 type SyllabusImportResult = {
   source: string; source_id: string; section_count: number; topic_count: number;
-  markdown: string; sections: Array<{title:string;topics:string[];source_lines:number[]}>;
+  markdown: string; pdf_source?: string; page_count?: number; extracted_characters?: number;
+  sections: Array<{title:string;topics:string[];source_lines:number[]}>;
 };
 const emptyCourseDraft = {
   title: "", kind: "course" as CourseKind, target_date: "", weekly_hours: "6",
@@ -774,6 +775,24 @@ function Academy() {
     } catch (e) { setError(String(e)); }
     finally { setImportingSyllabus(false); }
   }
+
+  async function importSyllabusPdf(file: File) {
+    if (!course) return;
+    if (file.size > 32 * 1024 * 1024) {setError("PDF 超过 32 MiB 限制。");return;}
+    setImportingSyllabus(true); setError(""); setSyllabusResult(null);
+    try {
+      const response = await fetch("/api/academy/import-syllabus-pdf", {
+        method: "POST",
+        headers: {"Content-Type":"application/pdf","X-Course-Id":course.id},
+        body: file,
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "PDF 导入失败");
+      setSyllabusResult(result as SyllabusImportResult);
+      setMessage("PDF 已保存原件并提取 " + result.page_count + " 页文字，识别出 " + result.section_count + " 个章节和 " + result.topic_count + " 个知识条目。");
+    } catch (e) {setError(String(e));}
+    finally {setImportingSyllabus(false);}
+  }
   function appendParsedSyllabus() {
     if (!course || !syllabusResult) return;
     const heading = "\n\n# Imported exam syllabus\n\n";
@@ -846,11 +865,11 @@ function Academy() {
               <section className="syllabus-import">
                 <div className="syllabus-import-heading"><div><div className="form-eyebrow">SOURCE IMPORT · REVIEW REQUIRED</div><h3>导入考试大纲</h3><p>粘贴考纲文本。系统会保留原文，并按章节标题和列表结构提取知识条目；不会自动补写缺失内容。</p></div><span className="source-stamp">ORIGINAL KEPT</span></div>
                 <label>考纲原文<textarea rows={6} value={syllabusText} onChange={(e)=>{setSyllabusText(e.target.value);setSyllabusResult(null);}} placeholder={"例如：\n第一章 数学分析\n1. 极限与连续\n2. 微分中值定理\n第二章 线性代数\n1. 矩阵与线性方程组"}/></label>
-                <div className="syllabus-import-actions"><button className="quiet-button" onClick={importSyllabus} disabled={importingSyllabus || !syllabusText.trim()}>{importingSyllabus ? "正在归档与解析…" : "保存原文并解析"}</button>{syllabusResult && <button className="welcome-action" onClick={appendParsedSyllabus}>加入课程大纲</button>}</div>
+                <div className="syllabus-import-actions"><button className="quiet-button" onClick={importSyllabus} disabled={importingSyllabus || !syllabusText.trim()}>{importingSyllabus ? "正在归档与解析…" : "保存文本并解析"}</button><label className="pdf-import-control">选择 PDF 考纲<input type="file" accept="application/pdf,.pdf" disabled={importingSyllabus} onChange={(e)=>{const file=e.currentTarget.files?.[0];if(file) void importSyllabusPdf(file);e.currentTarget.value="";}}/></label>{syllabusResult && <button className="welcome-action" onClick={appendParsedSyllabus}>加入课程大纲</button>}</div>
                 {syllabusResult && <div className="syllabus-preview">
                   <div className="syllabus-preview-meta"><strong>解析预览</strong><span>{syllabusResult.section_count} 个章节 · {syllabusResult.topic_count} 个条目</span></div>
                   {syllabusResult.sections.map((section,index)=><div className="parsed-section" key={index}><strong>{index+1}. {section.title}</strong><ul>{section.topics.map((topic,i)=><li key={i}>{topic}</li>)}</ul><small>来源行：{section.source_lines.join(", ")}</small></div>)}
-                  <p className="source-path">原文已保存：{syllabusResult.source}</p>
+                  <p className="source-path">提取文本：{syllabusResult.source}{syllabusResult.pdf_source ? " · PDF 原件：" + syllabusResult.pdf_source + " · " + syllabusResult.page_count + " 页" : ""}</p>
                 </div>}
               </section>
               <div className="daily-heading"><div><div className="form-eyebrow">DAILY CURRICULUM</div><h3>逐日学习计划 <span>{course.days.length}</span></h3></div><button className="quiet-button" onClick={()=>setAddingDay((v)=>!v)}>{addingDay ? "收起" : "＋ 添加学习日"}</button></div>
