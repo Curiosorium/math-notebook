@@ -640,6 +640,10 @@ type AcademyCourse = {
   weekly_hours: string; days_per_week: string; current_level: string; goal: string;
   books: string[]; overview: string; days: AcademyDay[]; created_at: string; updated_at: string;
 };
+type SyllabusImportResult = {
+  source: string; source_id: string; section_count: number; topic_count: number;
+  markdown: string; sections: Array<{title:string;topics:string[];source_lines:number[]}>;
+};
 const emptyCourseDraft = {
   title: "", kind: "course" as CourseKind, target_date: "", weekly_hours: "6",
   days_per_week: "5", current_level: "", goal: "", books: "", overview: "",
@@ -655,6 +659,9 @@ function Academy() {
   const [creating, setCreating] = useState(false);
   const [createDraft, setCreateDraft] = useState(emptyCourseDraft);
   const [booksText, setBooksText] = useState("");
+  const [syllabusText, setSyllabusText] = useState("");
+  const [syllabusResult, setSyllabusResult] = useState<SyllabusImportResult | null>(null);
+  const [importingSyllabus, setImportingSyllabus] = useState(false);
   const [addingDay, setAddingDay] = useState(false);
   const [dayDraft, setDayDraft] = useState({title:"",topics:"",reading:"",assignment:""});
   const [loading, setLoading] = useState(true);
@@ -755,6 +762,25 @@ function Academy() {
     finally { setSaving(false); }
   }
 
+  async function importSyllabus() {
+    if (!course || !syllabusText.trim()) return;
+    setImportingSyllabus(true); setError(""); setSyllabusResult(null);
+    try {
+      const result = await api<SyllabusImportResult>("academy/import-syllabus", {
+        id: course.id, text: syllabusText,
+      });
+      setSyllabusResult(result);
+      setMessage("考纲原文已单独归档，识别出 " + result.section_count + " 个章节和 " + result.topic_count + " 个知识条目。");
+    } catch (e) { setError(String(e)); }
+    finally { setImportingSyllabus(false); }
+  }
+  function appendParsedSyllabus() {
+    if (!course || !syllabusResult) return;
+    const heading = "\\n\\n# Imported exam syllabus\\n\\n";
+    updateCourse("overview", (course.overview.trim() ? course.overview.trim() + heading : "") + syllabusResult.markdown);
+    setMessage("结构化考纲已加入编辑区；请检查后点击保存课程。");
+  }
+
   return (
     <main className="academy-page">
       <div className="academy-heading">
@@ -817,6 +843,16 @@ function Academy() {
                 <label className="wide-field">推荐教材 / 书目（一行一本）<textarea rows={3} value={booksText} onChange={(e)=>setBooksText(e.target.value)}/></label>
                 <label className="wide-field">考纲与课程大纲（Markdown）<textarea className="syllabus-editor" rows={9} value={course.overview} onChange={(e)=>updateCourse("overview",e.target.value)} placeholder="# Syllabus&#10;&#10;在这里整理考纲、章节安排和阶段目标。"/></label>
               </div>
+              <section className="syllabus-import">
+                <div className="syllabus-import-heading"><div><div className="form-eyebrow">SOURCE IMPORT · REVIEW REQUIRED</div><h3>导入考试大纲</h3><p>粘贴考纲文本。系统会保留原文，并按章节标题和列表结构提取知识条目；不会自动补写缺失内容。</p></div><span className="source-stamp">ORIGINAL KEPT</span></div>
+                <label>考纲原文<textarea rows={6} value={syllabusText} onChange={(e)=>{setSyllabusText(e.target.value);setSyllabusResult(null);}} placeholder={"例如：\\n第一章 数学分析\\n1. 极限与连续\\n2. 微分中值定理\\n第二章 线性代数\\n1. 矩阵与线性方程组"}/></label>
+                <div className="syllabus-import-actions"><button className="quiet-button" onClick={importSyllabus} disabled={importingSyllabus || !syllabusText.trim()}>{importingSyllabus ? "正在归档与解析…" : "保存原文并解析"}</button>{syllabusResult && <button className="welcome-action" onClick={appendParsedSyllabus}>加入课程大纲</button>}</div>
+                {syllabusResult && <div className="syllabus-preview">
+                  <div className="syllabus-preview-meta"><strong>解析预览</strong><span>{syllabusResult.section_count} 个章节 · {syllabusResult.topic_count} 个条目</span></div>
+                  {syllabusResult.sections.map((section,index)=><div className="parsed-section" key={index}><strong>{index+1}. {section.title}</strong><ul>{section.topics.map((topic,i)=><li key={i}>{topic}</li>)}</ul><small>来源行：{section.source_lines.join(", ")}</small></div>)}
+                  <p className="source-path">原文已保存：{syllabusResult.source}</p>
+                </div>}
+              </section>
               <div className="daily-heading"><div><div className="form-eyebrow">DAILY CURRICULUM</div><h3>逐日学习计划 <span>{course.days.length}</span></h3></div><button className="quiet-button" onClick={()=>setAddingDay((v)=>!v)}>{addingDay ? "收起" : "＋ 添加学习日"}</button></div>
               {addingDay && <form className="day-create-form" onSubmit={addDay}>
                 <label>学习日标题<input required autoFocus value={dayDraft.title} onChange={(e)=>setDayDraft({...dayDraft,title:e.target.value})} placeholder="例如：Newton 插值多项式"/></label>
