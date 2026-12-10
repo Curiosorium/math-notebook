@@ -46,7 +46,7 @@ def _parse_markdown(path: Path):
     metadata = json.loads(match.group(1))
     if not isinstance(metadata, dict):
         raise ValueError("Frontmatter must contain an object")
-    return metadata, match.group(2).strip("\\n")
+    return metadata, match.group(2).strip("\n")
 
 
 class AcademyService:
@@ -177,7 +177,7 @@ class AcademyService:
     def create_course(self, payload: dict):
         if not isinstance(payload, dict):
             raise TypeError("Course payload must be an object")
-        title = _text(payload.get("title", ""), "title", 200).replace("\\n", " ").replace("\\r", " ")
+        title = _text(payload.get("title", ""), "title", 200).replace("\n", " ").replace("\r", " ")
         if not title:
             raise ValueError("Please enter a course title")
         kind = payload.get("kind", "course")
@@ -234,7 +234,7 @@ class AcademyService:
                 if key in payload:
                     value = _text(payload[key], key, limit)
                     if key == "title":
-                        value = value.replace("\\n", " ").replace("\\r", " ")
+                        value = value.replace("\n", " ").replace("\r", " ")
                     if key == "title" and not value:
                         raise ValueError("Course title cannot be empty")
                     if key == "overview":
