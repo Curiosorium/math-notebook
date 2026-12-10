@@ -1015,20 +1015,26 @@ function StudyWorkbench({ onOpenAcademy, onOpenNotebook }: { onOpenAcademy: () =
   const [question, setQuestion] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [login, setLogin] = useState(false);
+  const [token, setToken] = useState("");
   const readerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let alive = true;
-    Promise.all([api<Array<{id:string;title:string;status:string}>>("academy/courses"), api<Project>("document")])
-      .then(([rows, doc]) => {
-        if (!alive) return;
-        setCourses(rows.filter((row)=>row.status!=="archived"));
-        setProject(doc);
-        const textBlock = doc.blocks.find((block)=>block.type==="text"&&block.kind==="study-note");
-        setNote(textBlock?.body || "");
-        setLoading(false);
-      })
-      .catch((e)=>{if(alive){setError(String(e));setLoading(false);}});
+    api<{authenticated:boolean}>("status").then(async(status)=>{
+      if(!alive)return;
+      if(!status.authenticated){setLogin(true);setLoading(false);return;}
+      const [rows,doc]=await Promise.all([
+        api<Array<{id:string;title:string;status:string}>>("academy/courses"),
+        api<Project>("document"),
+      ]);
+      if(!alive)return;
+      setCourses(rows.filter((row)=>row.status!=="archived"));
+      setProject(doc);
+      const textBlock = doc.blocks.find((block)=>block.type==="text"&&block.kind==="study-note");
+      setNote(textBlock?.body || "");
+      setLoading(false);
+    }).catch((e)=>{if(alive){setError(String(e));setLoading(false);}});
     return ()=>{alive=false;};
   }, []);
 
@@ -1090,6 +1096,17 @@ function StudyWorkbench({ onOpenAcademy, onOpenNotebook }: { onOpenAcademy: () =
     setMode("reading");
     window.setTimeout(()=>readerRef.current?.scrollIntoView({behavior:"smooth",block:"start"}),50);
   }
+
+  if(login) return (
+    <main className="login">
+      <h1>Math Notebook</h1>
+      <form onSubmit={async(e)=>{e.preventDefault();try{await api("login",{token});setToken("");window.location.reload();}catch(err){setError(String(err));}}}>
+        <label>访问口令<input aria-label="访问口令" type="password" value={token} onChange={(e)=>setToken(e.target.value)} autoFocus /></label>
+        <button className="primary" disabled={!token}>进入学习工作台</button>
+        {error&&<p role="alert" className="error">{error}</p>}
+      </form>
+    </main>
+  );
 
   return (
     <main className="study-workbench">
@@ -1188,7 +1205,7 @@ function StudyWorkbench({ onOpenAcademy, onOpenNotebook }: { onOpenAcademy: () =
           </div>
           <div className="assistant-compose">
             <textarea rows={3} value={question} onChange={(e)=>setQuestion(e.target.value)} placeholder="写下你在学习中遇到的问题……"/>
-            <div><small>AI 服务尚未配置；此处暂不发送或模拟回答。</small><button disabled={!question.trim()} title="AI 接口尚未接入">发送 ↗</button></div>
+            <div><small>AI 服务尚未配置；此处暂不发送或模拟回答。</small><button disabled title="AI 接口尚未接入">发送 ↗</button></div>
           </div>
           <div className="study-reader" ref={readerRef}>
             <div className="study-reader-heading"><div><div className="study-kicker">04 / TEXTBOOK LINK</div><strong>教材联动 · 划词阅读</strong></div><button onClick={onOpenNotebook}>管理教材 ↗</button></div>
