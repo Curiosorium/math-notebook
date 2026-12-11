@@ -1012,6 +1012,8 @@ function StudyWorkbench({ onOpenAcademy, onOpenNotebook }: { onOpenAcademy: () =
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [mode, setMode] = useState<WorkMode>("assist");
+  const [noteView, setNoteView] = useState<"edit" | "preview">("edit");
+  const [readerOpen, setReaderOpen] = useState(false);
   const [question, setQuestion] = useState("");
   const [selectedText, setSelectedText] = useState("");
   const [error, setError] = useState("");
@@ -1056,9 +1058,16 @@ function StudyWorkbench({ onOpenAcademy, onOpenNotebook }: { onOpenAcademy: () =
   },[courseId]);
 
   const day=course?.days.find((item)=>item.id===dayId)||null;
-  const inkBlock=project?.blocks.find((block)=>block.type==="ink"&&block.kind==="study-workbench")||null;
+  const inkKind = day ? `study-workbench:${day.id}` : "study-workbench";
+  const inkBlock=project?.blocks.find((block)=>block.type==="ink"&&block.kind===inkKind)
+    || (day && course?.days[0]?.id===day.id
+      ? project?.blocks.find((block)=>block.type==="ink"&&block.kind==="study-workbench")
+      : null)
+    || null;
   const readerBlock=project?.blocks.find((block)=>block.type==="reference"&&block.ref)||null;
-  const inkValue=inkBlock&&project ? (project.assets[inkBlock.id] as Ink) : null;
+  const inkValue=inkBlock&&project
+    ? ((project.assets[inkBlock.id] as Ink | undefined) || {schema:"mathnb.ink",version:1,id:inkBlock.id,unit:"doc",strokes:[]})
+    : null;
 
   async function saveNotebook() {
     if(!project)return;
@@ -1083,7 +1092,8 @@ function StudyWorkbench({ onOpenAcademy, onOpenNotebook }: { onOpenAcademy: () =
 
   function addHandwriting() {
     if(!project)return;
-    const block={...newBlock("ink"),kind:"study-workbench",title:"学习工作台手写作业"};
+    if(!day)return;
+    const block={...newBlock("ink"),kind:`study-workbench:${day.id}`,title:`Day ${String(day.number).padStart(3,"0")} 手写作业`};
     const asset:Ink={schema:"mathnb.ink",version:1,id:block.id,unit:"doc",strokes:[]};
     setProject({...project,blocks:[...project.blocks,block],assets:{...project.assets,[block.id]:asset}});
     setDirty(true);
@@ -1097,7 +1107,8 @@ function StudyWorkbench({ onOpenAcademy, onOpenNotebook }: { onOpenAcademy: () =
 
   function openReading() {
     setMode("reading");
-    window.setTimeout(()=>readerRef.current?.scrollIntoView({behavior:"smooth",block:"start"}),50);
+    setReaderOpen(true);
+    window.setTimeout(()=>readerRef.current?.scrollIntoView({behavior:"smooth",block:"start"}),80);
   }
 
   if(login) return (
@@ -1135,13 +1146,24 @@ function StudyWorkbench({ onOpenAcademy, onOpenNotebook }: { onOpenAcademy: () =
             <div><div className="study-kicker">01 / NOTEBOOK</div><h2>数学笔记</h2></div>
             <span className={dirty?"study-unsaved":"study-saved"}>{dirty?"未保存":"本地文档"}</span>
           </div>
-          <div className="note-tools"><span>Markdown</span><span>LaTeX</span><span>实时预览</span><button onClick={onOpenNotebook}>完整编辑器 ↗</button></div>
-          <label className="study-note-label" htmlFor="study-note-editor">编辑区</label>
-          <textarea id="study-note-editor" className="study-note-editor" value={note} onChange={(e)=>{setNote(e.target.value);setDirty(true);}} placeholder={"# 今日笔记\n\n在这里记录定义、定理、推导与证明……\n\n例如：\n$\nf(x)=\\int_a^b f(x)\\,dx\n$"} />
-          <div className="study-preview-heading"><span>LIVE PREVIEW</span><span>KaTeX · GFM</span></div>
-          <div className="study-note-preview prose">
-            {note.trim()?<Markdown remarkPlugins={[remarkGfm,remarkMath]} rehypePlugins={[rehypeKatex]}>{note}</Markdown>:<p className="study-placeholder">笔记预览会显示在这里。</p>}
+          <div className="note-tools">
+            <div className="note-format-tags"><span>Markdown</span><span>LaTeX</span></div>
+            <div className="note-view-switch" role="group" aria-label="笔记视图">
+              <button aria-pressed={noteView==="edit"} className={noteView==="edit"?"active":""} onClick={()=>setNoteView("edit")}>编辑</button>
+              <button aria-pressed={noteView==="preview"} className={noteView==="preview"?"active":""} onClick={()=>setNoteView("preview")}>预览</button>
+            </div>
+            <button className="note-full-editor" onClick={onOpenNotebook}>完整编辑器 ↗</button>
           </div>
+          {noteView==="edit" ? <>
+            <label className="study-note-label" htmlFor="study-note-editor">Markdown / LaTeX 源码</label>
+            <textarea id="study-note-editor" className="study-note-editor" value={note} onChange={(e)=>{setNote(e.target.value);setDirty(true);}} placeholder={"# 今日笔记\n\n在这里记录定义、定理、推导与证明……\n\n例如：\n$\nf(x)=\\int_a^b f(x)\\,dx\n$"} />
+            <div className="note-editor-hint">支持 GFM、行内公式 $...$ 与独立公式 $...$</div>
+          </> : <>
+            <div className="study-preview-heading"><span>RENDERED NOTE</span><span>KaTeX · GFM</span></div>
+            <div className="study-note-preview prose note-preview-expanded">
+              {note.trim()?<Markdown remarkPlugins={[remarkGfm,remarkMath]} rehypePlugins={[rehypeKatex]}>{note}</Markdown>:<p className="study-placeholder">还没有笔记内容。切换到编辑视图开始记录。</p>}
+            </div>
+          </>}
           <div className="study-note-footer">
             <span>保存至当前项目 Markdown 文档</span>
             <button className="welcome-action" onClick={()=>void saveNotebook()} disabled={!dirty||saving}>{saving?"保存中…":"保存笔记"}</button>
@@ -1174,7 +1196,7 @@ function StudyWorkbench({ onOpenAcademy, onOpenNotebook }: { onOpenAcademy: () =
                 <div className="study-task-block assignment-task"><strong>ASSIGNMENT</strong><p>{day.assignment||"尚未布置作业。"}</p></div>
                 <div className="study-handwriting">
                   <div className="study-handwriting-head"><strong>手写作业区</strong><span>触控笔 / 鼠标 / 触控板</span></div>
-                  {inkValue?<InkEditor value={inkValue} onChange={updateInk}/>:<div className="study-handwriting-empty"><span>✎</span><p>在这里开始书写推导与解题过程。</p><button onClick={addHandwriting}>＋ 创建手写画布</button></div>}
+                  {inkValue?<InkEditor value={inkValue} onChange={updateInk}/>:<div className="study-handwriting-empty"><span>✎</span><p>为 Day {String(day.number).padStart(3,"0")} 创建独立手写页，笔迹不会与其他学习日混在一起。</p><button onClick={addHandwriting}>＋ 创建本日手写页</button></div>}
                 </div>
                 <button className="study-complete-button" onClick={async()=>{
                   if(!course)return;
@@ -1211,10 +1233,18 @@ function StudyWorkbench({ onOpenAcademy, onOpenNotebook }: { onOpenAcademy: () =
             <textarea rows={3} value={question} onChange={(e)=>setQuestion(e.target.value)} placeholder="写下你在学习中遇到的问题……"/>
             <div><small>AI 服务尚未配置；此处暂不发送或模拟回答。</small><button disabled title="AI 接口尚未接入">发送 ↗</button></div>
           </div>
-          <div className="study-reader" ref={readerRef}>
-            <div className="study-reader-heading"><div><div className="study-kicker">04 / TEXTBOOK LINK</div><strong>教材联动 · 划词阅读</strong></div><button onClick={onOpenNotebook}>管理教材 ↗</button></div>
-            {readerBlock&&project?<Reader block={readerBlock} onChange={updateReader} onQuoteSelected={setSelectedText}/>:<div className="study-reader-empty"><p>当前文档还没有关联 PDF / EPUB 教材。</p><button onClick={onOpenNotebook}>在数学笔记中添加教材引用</button></div>}
-            <p className="study-reader-note">当前支持 PDF / EPUB 阅读、页码或章节位置保存和摘录；AI 划词讲解将在模型服务接入后启用。</p>
+          <div className={"study-reader "+(readerOpen?"is-open":"")} ref={readerRef}>
+            <div className="study-reader-heading">
+              <div><div className="study-kicker">04 / TEXTBOOK LINK</div><strong>教材联动 · 划词阅读</strong></div>
+              <div className="study-reader-actions">
+                <button aria-expanded={readerOpen} onClick={()=>setReaderOpen((value)=>!value)}>{readerOpen?"收起教材":"展开教材"}</button>
+                <button onClick={onOpenNotebook}>管理教材 ↗</button>
+              </div>
+            </div>
+            {readerOpen&&<>
+              {readerBlock&&project?<Reader block={readerBlock} onChange={updateReader} onQuoteSelected={setSelectedText}/>:<div className="study-reader-empty"><p>当前文档还没有关联 PDF / EPUB 教材。</p><button onClick={onOpenNotebook}>在数学笔记中添加教材引用</button></div>}
+              <p className="study-reader-note">支持 PDF / EPUB 阅读、页码或章节位置保存和摘录；AI 划词讲解尚未接入。</p>
+            </>}
           </div>
         </section>
       </div>
