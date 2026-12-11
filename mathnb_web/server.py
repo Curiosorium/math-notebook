@@ -20,6 +20,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 from . import DEMO_VERSION
+from .academy import AcademyService
 from .service import MAX_BYTES, Conflict, DocumentService
 
 REPO = Path(__file__).resolve().parents[1]
@@ -30,6 +31,7 @@ class WorkbenchServer(ThreadingHTTPServer):
 
     def __init__(self, address, service, *, compute=True, token=""):
         self.service = service
+        self.academy = AcademyService(service.store.root)
         self.compute = compute
         self.token = token
         self.session_token = secrets.token_urlsafe(32)
@@ -109,6 +111,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, self.server.service.read())
             elif parsed.path == "/api/history":
                 self.reply(200, self.server.service.history())
+            elif parsed.path == "/api/academy/courses":
+                self.reply(200, self.server.academy.list_courses())
+            elif parsed.path == "/api/academy/course":
+                course_id = parse_qs(parsed.query).get("id", [""])[0]
+                self.reply(200, self.server.academy.get_course(course_id))
             elif parsed.path == "/api/backup":
                 self.reply(
                     200,
@@ -191,6 +198,12 @@ class Handler(BaseHTTPRequestHandler):
             if not self.authorized():
                 self.reply(401, {"error": "Authentication required"})
                 return
+            if route == "/api/academy/import-syllabus-pdf":
+                if self.headers.get_content_type() != "application/pdf":
+                    raise ValueError("Expected application/pdf")
+                course_id = self.headers.get("X-Course-Id", "")
+                self.reply(200, self.server.academy.import_syllabus_pdf(course_id, content))
+                return
             if route == "/api/upload":
                 if self.headers.get_content_type() != "application/octet-stream":
                     raise ValueError("Expected binary upload")
@@ -210,6 +223,17 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, self.server.service.save(payload))
             elif route == "/api/restore":
                 self.reply(200, self.server.service.restore(payload))
+            elif route == "/api/academy/courses":
+                self.reply(201, self.server.academy.create_course(payload))
+            elif route == "/api/academy/course":
+                self.reply(200, self.server.academy.update_course(payload))
+            elif route == "/api/academy/archive":
+                course_id = payload.get("id", "")
+                self.reply(200, self.server.academy.archive_course(course_id))
+            elif route == "/api/academy/import-syllabus":
+                course_id = payload.get("id", "")
+                source_text = payload.get("text", "")
+                self.reply(200, self.server.academy.import_syllabus(course_id, source_text))
             elif route == "/api/run":
                 self.run_code(payload)
             else:

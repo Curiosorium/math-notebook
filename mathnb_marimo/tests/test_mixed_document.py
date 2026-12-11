@@ -157,16 +157,15 @@ class TestMixedDocument(unittest.TestCase):
         with self.assertRaises(ValueError):
             serializer.serialize(ir)
 
-    def test_fork_dispatches_mathnb_and_leaves_plain_markdown(self):
-        from marimo._session.notebook.serializer import get_notebook_serializer
+    def test_dispatch_helper_selects_mathnb_and_leaves_plain_markdown(self):
+        from mathnb_marimo.serializer import select_serializer
 
         self.assertIsInstance(
-            get_notebook_serializer(
+            select_serializer(
                 Path("x.md"), encode(Document([make_block("text", body="hello")]))
             ),
             MathNotebookSerializer,
         )
-        self.assertNotIsInstance(
-            get_notebook_serializer(Path("x.md"), "# ordinary markdown"),
-            MathNotebookSerializer,
+        self.assertIsNone(
+            select_serializer(Path("x.md"), "# ordinary markdown"),
         )

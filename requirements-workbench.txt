@@ -2,3 +2,4 @@
 # The document server itself uses the Python standard library.
 marimo==0.25.2
 sympy==1.14.0
+pypdf>=5.0,<7
